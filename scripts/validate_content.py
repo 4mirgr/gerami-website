@@ -12,6 +12,7 @@ PROJECTS = {
     'aus': ('https://github.com/4mirgr/immi-arash-amir.git', 'dist', 'aus'),
     'ventilator': ('https://github.com/4mirgr/Respiratory-ventilator.git', '.', 'respiratory/ventilator'),
     'spirometry': ('https://github.com/4mirgr/spiromery.git', '.', 'respiratory/spirometry'),
+    'echo': ('https://github.com/4mirgr/Echo.git', 'dist', 'echo'),
 }
 
 

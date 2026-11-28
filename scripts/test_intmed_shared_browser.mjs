@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {chromium} from 'playwright';
+const ROOT=path.resolve(import.meta.dirname,'..');
+const sourceMode=process.argv[2]==='--source',source=path.resolve(process.argv[3]||'/workspace/intmed-source');
+const artifact=sourceMode?null:path.resolve(process.argv[2]||path.join(ROOT,'_site'));
+const patched=sourceMode?JSON.parse(execFileSync('python3',['-c','import sys,json,base64;sys.path.insert(0,"scripts");from intmed_shared_account_adapter import expected_adapted_files;print(json.dumps({k:base64.b64encode(v).decode() for k,v in expected_adapted_files(sys.argv[1]).items()}))',source],{cwd:ROOT,encoding:'utf8'})):{};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
+const server=http.createServer(async(req,res)=>{
+ try{
+  let pathname=new URL(req.url,'http://localhost').pathname;
+  if(sourceMode&&pathname.startsWith('/pages/account')){res.writeHead(200,{'content-type':'text/html'});res.end('<h1>Shared account fixture</h1>');return;}
+  if(pathname.endsWith('/'))pathname+='index.html';
+  let bytes,filename;
+  if(sourceMode&&pathname.startsWith('/intmed/')){const relative=pathname.slice('/intmed/'.length);bytes=patched[relative]?Buffer.from(patched[relative],'base64'):null;filename=path.join(source,'docs',relative);}
+  else filename=path.join(sourceMode?ROOT:artifact,pathname);
+  bytes??=await fs.readFile(filename);res.writeHead(200,{'content-type':types[path.extname(filename)]||'application/octet-stream'});res.end(bytes);
+ }catch{res.writeHead(404);res.end('missing');}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+const ID='00000000-0000-4000-8000-000000000001';let signedIn=true,approved=true,logoutFails=false;
+const account={id:ID,email:'student@example.test',name:'Student',username:'student',role:'user',sessionStartedAt:'2026-11-28T00:00:00Z'};
+const profile={id:ID,username:'student',email:account.email,full_name:'Student',role:'user',approved:true,rejected:false};
+const calls=[];const context=await browser.newContext({viewport:{width:1280,height:900}});
+await context.addInitScript(()=>{sessionStorage.setItem('intmed_supabase_session',JSON.stringify({access_token:'forged-old-token',user:{id:'forged-owner'}}));localStorage.setItem('intmed_supabase_session','forged-old-token');});
+await context.route('**/api/account/**',async route=>{
+ const action=new URL(route.request().url()).pathname.split('/').pop();
+ if(action==='logout'){if(logoutFails){await route.fulfill({status:503,json:{error:'account_unavailable'}});return;}signedIn=false;}
+ await route.fulfill({json:action==='providers'?{google:false,email:true}:signedIn?{authenticated:true,account}:{authenticated:false,account:null,canRefresh:false}});
+});
+await context.route('**/api/intmed/**',async route=>{
+ const request=route.request(),url=new URL(request.url()),name=url.pathname.slice('/api/intmed/'.length);calls.push({path:name,method:request.method(),headers:request.headers(),body:request.postData()});
+ if(!signedIn){await route.fulfill({status:401,json:{error:'sign_in_required'}});return;}
+ if(!approved){await route.fulfill({status:403,json:{error:'intmed_access_pending'}});return;}
+ let json=[];
+ if(name==='session')json={authenticated:true,account,profile:{...profile,approved}};
+ else if(name==='rest/v1/profiles')json=request.headers().accept==='application/vnd.pgrst.object+json'?profile:[profile];
+ else if(name==='auth/v1/user')json={id:ID,email:'changed@example.test'};
+ else if(name.startsWith('functions/v1/'))json={ok:true};
+ await route.fulfill({headers:{'X-Gerami-Subject':ID,'Cache-Control':'private, no-store'},json});
+});
+const page=await context.newPage();const credentialRequests=[];page.on('request',req=>{if(req.headers().authorization)credentialRequests.push(req.url());});const pageErrors=[];page.on('pageerror',err=>pageErrors.push(err.message));
+try{
+ await page.goto(origin+'/intmed/');await page.locator('#appRoot').waitFor({state:'visible',timeout:25000});
+ const state=await page.evaluate(()=>({id:window.IntMedBackend.session().user.id,token:window.IntMedBackend.session().access_token,legacy:sessionStorage.getItem('intmed_supabase_session'),saved:localStorage.getItem('intmed_supabase_session')}));
+ assert.deepEqual(state,{id:ID,token:undefined,legacy:null,saved:null});
+ await page.evaluate(()=>window.INTMED_SHARED_AUTH.request('/rest/v1/study_state?user_id=eq.00000000-0000-4000-8000-000000000001&updated_at=eq.2026-01-01T12%3A30%3A00Z',{method:'PATCH',body:'{}'}));
+ const write=calls.find(c=>c.path==='rest/v1/study_state'&&c.method==='PATCH');assert.equal(write.headers['x-gerami-expected-subject'],ID);assert.equal(write.headers.authorization,undefined);
+ logoutFails=true;
+ assert.equal(await page.evaluate(()=>window.IntMedBackend.signOut().then(()=>false,()=>true)),true);
+ assert.equal(await page.evaluate(()=>window.IntMedBackend.session().user.id),ID);
+ approved=false;await page.reload();await page.getByText('حساب سایت معتبر است؛ دسترسی آموزشی IntMed هنوز تایید نشده یا معلق است.').waitFor();assert.equal(await page.locator('#appRoot').isVisible(),false);
+ approved=true;await page.goto(origin+'/intmed/');await page.locator('#appRoot').waitFor({state:'visible'});
+ await page.evaluate(()=>{sessionStorage.setItem('intmed_session_started',String(Date.now()-13*60*60*1000));window.INTMED_SHARED_AUTH.enforceSessionAge();});
+ await page.getByText('زمان نشست آموزشی تمام شده است. برای ادامه دوباره وارد حساب مشترک شوید.').waitFor();
+ await page.reload();await page.waitForURL(/\/pages\/account(?:\.html)?\?next=%2Fintmed%2F.*reauth=1/);
+ signedIn=false;approved=true;logoutFails=false;await page.goto(origin+'/intmed/');await page.waitForURL(/\/pages\/account(?:\.html)?\?next=%2Fintmed%2F/);
+ assert.deepEqual(pageErrors,[]);assert.deepEqual(credentialRequests,[]);console.log('IntMed shared browser checks passed: startup actor, memory-only identity, data transport, failed logout, native timeout reauthentication, pending approval, anonymous return.');
+}finally{await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}

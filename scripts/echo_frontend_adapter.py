@@ -1,0 +1,215 @@
+"""Build only the reviewed Echo frontend under /echo/ in a disposable copy.
+
+No upstream checkout is installed into, rewritten, or published. Media and font
+licenses retain their original bytes. The website's middleware owns authentication;
+this adapter neither provisions accounts nor changes the independent applications.
+"""
+from __future__ import annotations
+
+import hashlib
+from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+from urllib.parse import unquote, urljoin, urlsplit
+
+BASE = '/echo/'
+ROOT_FILES = ('package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts',
+              'playwright.config.ts', 'index.html')
+MEDIA_FILES = ('a4c-normal.webm', 'plax-normal.webm', 'psax-papillary-normal.webm',
+               'plax-color-mr.webm', 'a4c-real.gif', 'plax-color-mr.gif',
+               'manifest.json', 'ATTRIBUTION.md', 'README.md')
+FONT_FILES = ('Vazirmatn.woff2', 'OFL.txt', 'README.md')
+PUBLIC_FILES = tuple('media/' + name for name in MEDIA_FILES) + tuple('fonts/' + name for name in FONT_FILES)
+SOURCE_EXTENSIONS = {'.ts', '.tsx', '.css'}
+MAX_FILE_BYTES = 4 * 1024 * 1024
+MAX_TOTAL_BYTES = 8 * 1024 * 1024
+MAX_COMPILED_BYTES = 2 * 1024 * 1024
+CHECK_COMMANDS = (
+    ('npm', 'run', 'lint'), ('npm', 'run', 'check'), ('npm', 'test'),
+    ('npm', 'run', 'build', '--', '--base=' + BASE),
+)
+ECHO_CHECKS = [' '.join(command) for command in CHECK_COMMANDS]
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _regular_file(path):
+    if path.is_symlink() or any(parent.is_symlink() for parent in path.parents):
+        raise ValueError(f'Echo input/output symlink is not allowed: {path.name}')
+    if not path.is_file():
+        raise ValueError(f'Echo missing reviewed file: {path.name}')
+
+
+def _source_media_integrity(source):
+    manifest = json.loads((source / 'research/media/manifest.json').read_text())
+    expected = {'research/media/' + name for name in MEDIA_FILES if name.endswith(('.webm', '.gif'))}
+    if manifest.get('schema_version') != 2 or {a.get('path') for a in manifest.get('assets', [])} != expected:
+        raise ValueError('Echo media manifest differs from the reviewed six-cine collection')
+    for asset in manifest['assets']:
+        path = source / asset['path']
+        _regular_file(path)
+        if asset.get('license') != 'CC-BY-SA-3.0':
+            raise ValueError('Echo media license changed; review the new source before publishing')
+        if path.stat().st_size != asset.get('bytes') or digest(path) != asset.get('sha256'):
+            raise ValueError('Echo media integrity differs from its manifest: ' + path.name)
+
+
+def prepare_source(source: Path, destination: Path) -> Path:
+    """Copy the explicit frontend input set; reconstruct only reviewed public links."""
+    source, destination = Path(source).resolve(), Path(destination).resolve()
+    if destination == source or source in destination.parents or destination in source.parents:
+        raise ValueError('Echo build copy must be separate from the source checkout')
+    if destination.exists() and any(destination.iterdir()):
+        raise ValueError('Echo build copy must be empty')
+    destination.mkdir(parents=True, exist_ok=True)
+    for name in ROOT_FILES:
+        original = source / name
+        _regular_file(original)
+        shutil.copyfile(original, destination / name)
+    for directory in ('src', 'tests'):
+        original = source / directory
+        if original.is_symlink() or not original.is_dir():
+            raise ValueError('Echo source directory is missing or a symlink: ' + directory)
+        for path in sorted(original.rglob('*')):
+            if path.is_symlink():
+                raise ValueError('Echo source symlink is not allowed: ' + str(path.relative_to(source)))
+            if path.is_dir():
+                if path.name.startswith('.'):
+                    raise ValueError('Unreviewed Echo source directory: ' + str(path.relative_to(source)))
+                continue
+            if path.suffix not in SOURCE_EXTENSIONS or any(part.startswith('.') for part in path.relative_to(original).parts):
+                raise ValueError('Unreviewed Echo source file: ' + str(path.relative_to(source)))
+            target = destination / path.relative_to(source)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+    public = source / 'public'
+    if public.is_symlink() or not public.is_dir() or {p.name for p in public.iterdir()} != {'media', 'fonts'}:
+        raise ValueError('Echo public directory differs from the reviewed media/fonts links')
+    (destination / 'public').mkdir()
+    for name, files in (('media', MEDIA_FILES), ('fonts', FONT_FILES)):
+        folder = source / 'research' / name
+        if folder.is_symlink() or not folder.is_dir() or {p.name for p in folder.iterdir()} != set(files):
+            raise ValueError('Echo research directory differs from reviewed files: ' + name)
+        link = public / name
+        if not link.is_symlink() or link.readlink().as_posix() != '../research/' + name or link.resolve() != folder.resolve():
+            raise ValueError('Echo public directory link changed: ' + name)
+        target = destination / 'research' / name
+        target.mkdir(parents=True)
+        for filename in files:
+            original = folder / filename
+            _regular_file(original)
+            shutil.copyfile(original, target / filename)
+        # Construct known links ourselves; never copy arbitrary upstream links.
+        (destination / 'public' / name).symlink_to('../research/' + name, target_is_directory=True)
+    _source_media_integrity(destination)
+    return destination
+
+
+class _EntryAssets(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.references = []
+        self.root = False
+        self.script = False
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if attributes.get('id') == 'root':
+            self.root = True
+        if tag == 'script':
+            if attributes.get('src'):
+                self.references.append(attributes['src'])
+                if attributes.get('type') == 'module':
+                    self.script = True
+            else:
+                raise ValueError('Echo output must use compiled local modules, not inline script')
+        if tag == 'link' and attributes.get('rel') in {'stylesheet', 'modulepreload', 'preload', 'icon'}:
+            self.references.append(attributes.get('href', ''))
+
+
+def _local_asset(reference, parent, output):
+    parts = urlsplit(reference)
+    resolved = urlsplit(urljoin('https://echo.invalid' + BASE + parent, reference))
+    decoded = unquote(resolved.path)
+    if parts.scheme or parts.netloc or not decoded.startswith(BASE):
+        raise ValueError('Echo entry asset escapes /echo/: ' + reference)
+    target = output / decoded[len(BASE):]
+    if not target.resolve().is_relative_to(output.resolve()) or not target.is_file():
+        raise ValueError('Echo entry asset is missing or escapes /echo/: ' + reference)
+
+
+def validate_dist(output: Path, source: Path) -> dict:
+    """Reject unreviewed output, changed licenses/media, escaped assets, and size drift."""
+    output, source = Path(output).resolve(), Path(source).resolve()
+    if not output.is_dir():
+        raise ValueError('Echo build output is missing')
+    total, compiled, names = 0, 0, set()
+    for path in sorted(output.rglob('*')):
+        if path.is_symlink():
+            raise ValueError('Echo output symlink is not allowed: ' + str(path.relative_to(output)))
+        if path.is_dir():
+            if path.relative_to(output).as_posix() not in {'assets', 'fonts', 'media'}:
+                raise ValueError('Unreviewed Echo output directory: ' + str(path.relative_to(output)))
+            continue
+        relative = path.relative_to(output).as_posix()
+        if relative not in {'index.html', *PUBLIC_FILES} and not re.fullmatch(r'assets/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8,}\.(?:js|css)', relative):
+            raise ValueError('Unreviewed Echo output file: ' + relative)
+        names.add(relative)
+        size = path.stat().st_size
+        if size > MAX_FILE_BYTES:
+            raise ValueError('Echo single-file transfer budget exceeded: ' + relative)
+        total += size
+        if relative.startswith('assets/'):
+            compiled += size
+    for required in ('index.html', *PUBLIC_FILES):
+        if required not in names:
+            raise ValueError('Echo missing reviewed output: ' + required)
+    if compiled > MAX_COMPILED_BYTES:
+        raise ValueError('Echo compiled transfer budget exceeded')
+    if total > MAX_TOTAL_BYTES:
+        raise ValueError('Echo total transfer budget exceeded')
+    for relative in PUBLIC_FILES:
+        original = source / 'research' / relative
+        _regular_file(original)
+        if digest(original) != digest(output / relative):
+            raise ValueError('Echo changed reviewed media/font/attribution: ' + relative)
+    parser = _EntryAssets()
+    parser.feed((output / 'index.html').read_text())
+    if not parser.root or not parser.script:
+        raise ValueError('Echo output must contain its React root and compiled module entry')
+    for reference in parser.references:
+        _local_asset(reference, 'index.html', output)
+    for stylesheet in (output / 'assets').glob('*.css'):
+        for reference in re.findall(r'url\(\s*[\'"]?([^\s)\'"]+)', stylesheet.read_text()):
+            if reference.startswith('data:'):
+                continue
+            _local_asset(reference, 'assets/' + stylesheet.name, output)
+    if not any(name.startswith('assets/') and name.endswith('.js') for name in names):
+        raise ValueError('Echo compiled JavaScript is missing')
+    return {'files': len(names), 'bytes': total, 'compiled_bytes': compiled}
+
+
+def prepare_and_build(source: Path, output: Path) -> dict:
+    """Run the pinned dependency and source gates in isolation; publish reviewed dist only."""
+    source, output = Path(source).resolve(), Path(output).resolve()
+    if output == source or source in output.parents or output in source.parents:
+        raise ValueError('Echo output must be separate from source checkout')
+    if output.exists() and any(output.iterdir()):
+        raise ValueError('Echo output must be empty')
+    with tempfile.TemporaryDirectory(prefix='gerami-echo-frontend-') as temporary:
+        work = prepare_source(source, Path(temporary) / 'frontend')
+        # Never inherit accidental Vite values from a website deployment environment.
+        environment = {key: value for key, value in os.environ.items() if not key.startswith('VITE_')}
+        subprocess.run(['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund'], cwd=work, env=environment, check=True)
+        for command in CHECK_COMMANDS:
+            subprocess.run(command, cwd=work, env=environment, check=True)
+        report = validate_dist(work / 'dist', source)
+        shutil.copytree(work / 'dist', output, dirs_exist_ok=True)
+    return {**report, 'checks': ECHO_CHECKS}

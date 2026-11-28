@@ -22,5 +22,11 @@
     "commit": "9da36e0a046d32081d78116c606e37ffe191d346",
     "public_directory": ".",
     "mount": "respiratory/spirometry"
+  },
+  "echo": {
+    "repository": "https://github.com/4mirgr/Echo.git",
+    "commit": "80b4b12a480f187e8ac4db34cec9bf44d3750249",
+    "public_directory": "dist",
+    "mount": "echo"
   }
 }

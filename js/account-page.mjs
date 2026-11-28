@@ -8,14 +8,17 @@ const adminSections=/^#(?:dashboard|pages|auto-posts|github-token-connect)$/;
 const nextDestination=rawNext==='/admin/'&&adminSections.test(location.hash)?rawNext+location.hash:rawNext;
 const adminEntry=nextDestination==='/admin/'||(nextDestination?.startsWith('/admin/#')&&adminSections.test(nextDestination.slice('/admin/'.length)));
 const ventilatorEntry=['/ventilator/','/respiratory/ventilator/'].includes(nextDestination);
-if(ventilatorEntry){
+const educationDestination=ventilatorEntry?'/respiratory/ventilator/':['/echo','/echo/'].includes(nextDestination)?'/echo/':['/intmed','/intmed/'].includes(nextDestination)?'/intmed/':null;
+if(educationDestination){
  const badge=document.querySelector('#ventilator-identity');
  const image=badge.querySelector('img');
- image.src=image.dataset.icon;
+ const name=educationDestination==='/echo/'?'EchoLab':educationDestination==='/intmed/'?'IntMed':'Ventilator';
+ image.src=educationDestination==='/echo/'?'/assets/identity/echo-emblem.svg':educationDestination==='/intmed/'?'/assets/identity/intmed-project-icon.webp':image.dataset.icon;
+ badge.querySelector('strong').textContent=name;
  badge.hidden=false;
  const intro=document.querySelector('.account-intro');
- intro.dataset.fa='برای ورود به شبیه‌ساز از حساب همین سایت استفاده کنید یا حساب بسازید.';
- intro.dataset.en='Sign in with your website account or create one to open the simulator.';
+ intro.dataset.fa='برای ورود به '+name+' از حساب همین سایت استفاده کنید یا حساب بسازید.';
+ intro.dataset.en='Sign in with your website account or create one to open '+name+'.';
  intro.textContent=t(intro.dataset.fa,intro.dataset.en);
 }
 const errors={
@@ -55,8 +58,8 @@ function render(){
   managerLink.hidden=account.role!=='admin';
   managerLink.href=adminEntry?nextDestination:'/admin/';
   const params=new URLSearchParams(location.search),next=params.get('next'),continueLink=document.querySelector('#account-continue');
-  continueLink.hidden=!/^\/(?:dash|clinic)\/(?:portal\/)?$/.test(next||'')||params.has('reauth');
-  if(!continueLink.hidden)continueLink.href=next.startsWith('/clinic/')?(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/'):next;
+  continueLink.hidden=!(educationDestination||/^\/(?:dash|clinic)\/(?:portal\/)?$/.test(next||''))||params.has('reauth');
+  if(!continueLink.hidden)continueLink.href=educationDestination||(next.startsWith('/clinic/')?(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/'):next);
   if(new URLSearchParams(location.search).has('reset'))document.querySelector('#password-settings').open=true;
  }
  document.querySelectorAll('[data-account-form]').forEach(el=>el.hidden=el.dataset.accountForm!==mode);
@@ -70,10 +73,10 @@ async function action(task){
 }
 for(const form of document.querySelectorAll('form[data-account-form]'))form.addEventListener('submit',event=>{
  event.preventDefault();action(async()=>{
-  const data=Object.fromEntries(new FormData(form)),result=await accountAPI(form.dataset.accountForm,form.dataset.accountForm==='signup'&&ventilatorEntry?{...data,next:'/respiratory/ventilator/'}:data);
+  const data=Object.fromEntries(new FormData(form)),result=await accountAPI(form.dataset.accountForm,form.dataset.accountForm==='signup'&&educationDestination?{...data,next:educationDestination}:data);
   form.querySelectorAll('input[type=password]').forEach(el=>el.value='');
   if(result.authenticated){account=result.account;changed(account);setStatus();render();
-   const next=nextDestination;if(/^\/clinic\/(?:portal\/)?$/.test(next||''))location.assign(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/');else if(ventilatorEntry)location.assign('/respiratory/ventilator/');else if((account.role==='admin'&&adminEntry)||/^\/dash\/(?:portal\/)?$/.test(next||'')||/^\/articles\/(?:[a-z0-9-]+\/){1,3}#discussion$/.test(next||''))location.assign(next);else location.assign('/');
+   const next=nextDestination;if(/^\/clinic\/(?:portal\/)?$/.test(next||''))location.assign(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/');else if(educationDestination)location.assign(educationDestination);else if((account.role==='admin'&&adminEntry)||/^\/dash\/(?:portal\/)?$/.test(next||'')||/^\/articles\/(?:[a-z0-9-]+\/){1,3}#discussion$/.test(next||''))location.assign(next);else location.assign('/');
   }else{setStatus('ایمیل و پوشه اسپم را بررسی کنید. لینک تأیید را در همین مرورگر و ظرف ۱۰ دقیقه باز کنید؛ سپس وارد شوید.','Check your email and spam folder. Open the confirmation link in this browser within 10 minutes, then sign in.');status.dataset.kind='success';}
  });
 });
@@ -96,7 +99,7 @@ async function initialize(){
  if(params.has('reauth')&&account)setStatus('برای ادامه، از حساب خارج شوید و دوباره وارد شوید.','To continue, sign out and sign in again.');
  if(['invalid_callback','account_unavailable'].includes(params.get('error')))message({message:params.get('error')});
  if(account?.role==='admin'&&adminEntry&&!['reset','error','reauth','logout'].some(key=>params.has(key))){location.replace(nextDestination);return;}
- if(account&&ventilatorEntry&&!['reset','error','reauth','logout'].some(key=>params.has(key)))location.replace('/respiratory/ventilator/');
+ if(account&&educationDestination&&!['reset','error','reauth','logout'].some(key=>params.has(key)))location.replace(educationDestination);
  if(account&&/^\/clinic\/(?:portal\/)?$/.test(params.get('next')||'')&&!['error','reauth','logout'].some(key=>params.has(key)))location.replace(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/');
 }catch(error){sessionUnavailable=true;message(error);}
 await providerCheck;

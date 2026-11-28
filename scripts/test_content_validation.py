@@ -62,6 +62,17 @@ class ContentValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(self.root)
 
+    def test_echo_publishing_boundary_cannot_expand_to_source_or_another_mount(self):
+        self.write('content/articles.json', {'articles': []})
+        original=json.loads((self.root / 'deploy/projects.json').read_text())
+        self.assertIn('echo', original)
+        for field,value in [('public_directory','.'),('mount','admin'),('repository','https://example.test/other.git'),('commit','main')]:
+            pins=json.loads(json.dumps(original));pins['echo'][field]=value
+            self.write('deploy/projects.json',pins)
+            with self.subTest(field=field), self.assertRaises(ValueError):validate(self.root)
+        self.write('deploy/projects.json',original)
+        validate(self.root)
+
     def test_published_post_requires_both_languages_and_review_date_remains_optional(self):
         item={'slug':'persian-post','status':'published','audience':'patients',
               'title_fa':'عنوان آزمایشی','body_fa':'متن آزمایشی','published_at':'2026-11-16',

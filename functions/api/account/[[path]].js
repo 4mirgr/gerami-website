@@ -98,6 +98,12 @@ export async function handleAccountRequest(request,path){
    const value=await upstream('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:refresh}});return await accepted(value);
   }
   if(path==='logout'){
+   if(data.expectedSubject!==undefined){
+    if(typeof data.expectedSubject!=='string'||!data.expectedSubject||data.expectedSubject.length>128)throw new AccountError(400,'invalid_expected_subject');
+    const current=await accountFromRequest(request);
+    if(!current)throw new AccountError(401,'sign_in_required');
+    if(current.id!==data.expectedSubject)throw new AccountError(409,'account_changed');
+   }
    let access=cookieValue(request,COOKIE_ACCESS),refresh=cookieValue(request,COOKIE_REFRESH);
    if(access||refresh){
     try{await upstream('/auth/v1/logout?scope=local',{token:access,body:{}});}catch(error){

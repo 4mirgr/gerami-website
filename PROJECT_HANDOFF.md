@@ -4,6 +4,39 @@ Updated 2026-11-28 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Echo and shared educational accounts · 2026-11-28 UTC
+
+Owner authorized publication at `/echo/` with the existing website account and
+shared IntMed/Ventilator navigation. Echo remains an independent pinned repository;
+its reviewed frontend is built in a disposable copy. All Echo entry points and
+assets require live website account verification, including cine range responses.
+Anonymous entry returns to the existing account form with the Echo destination.
+Server module policy admits verified website roles today and provides a trusted
+resolver seam for future entitlements. No payments, prices or billing are enabled.
+
+IntMed receives the same session through a bounded same-origin BFF and a scoped
+combined-build adapter. Identity initializes before its native application scripts.
+No access/refresh token enters browser storage or JavaScript. Native approval,
+rejection, RLS, subscription and entitlement checks remain independent of website
+roles. Private requests bind their expected account; a tab cannot silently write
+under another account after a cross-tab switch. Adapted script hashes also prevent
+an installed legacy service worker from serving the old credential-based backend.
+The upstream IntMed checkout remains unchanged. AUS and synthetic Clinic remain
+independent. Existing timeout, recovery, failed-logout and ordinary home-return
+behavior are preserved. See `docs/echo-shared-access-2026-11-28.md`.
+
+Echo source CI passed and PR2 was merged. The complete local website browser gate,
+fresh pinned combined build (836 files), assembled public delivery/browser checks,
+IntMed shared-session browser test and actual legacy-worker upgrade regression
+passed. A compiled Echo mount test exercised the real shared account handlers,
+rendered scan/probe/PW/CW, local cine decoding/ranges and logout asset denial.
+Strict source, first-response and transfer budgets remain unchanged.
+The combined source-only IntMed/AUS/Ventilator/Spirometry gates also passed. Hosted
+CI and production verification are still required. The eventual annotated
+`release/echo-shared-access-2026-11-28` tag must record the exact website merge and
+Pages deployment after live checks. Do not interpret this checkpoint as an already
+deployed release or a real-account password/email test.
+
 ## Private editorial health and request tracing · 2026-11-28 UTC
 
 The protected editorial inbox adds an initially closed health panel. Queue metadata

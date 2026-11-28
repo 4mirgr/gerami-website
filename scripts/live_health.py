@@ -50,14 +50,27 @@ def probe_admin(path):
         location=urlsplit(urljoin(ORIGIN+'/',error.headers.get('Location','')))
         if error.code!=302 or location.path not in ('/pages/account','/pages/account.html') or location.scheme!='https' or location.netloc!=urlsplit(ORIGIN).netloc or location.username is not None or location.password is not None:
             raise RuntimeError('Administrator document did not require the local login gate') from error
-        if path == '/respiratory/ventilator/' and parse_qs(location.query).get('next') != [path]:
-            raise RuntimeError('Ventilator sign-in lost its return destination')
+        if path in ('/respiratory/ventilator/','/echo/') and parse_qs(location.query).get('next') != [path]:
+            raise RuntimeError('Educational sign-in lost its return destination')
     return f'PASS production: {path} require authentication'
+
+
+def probe_echo_media():
+    path='/echo/media/a4c-normal.webm'
+    request=Request(ORIGIN+path,headers={'User-Agent':'Gerami-Website-Health/1.0','Cache-Control':'no-cache'})
+    try:
+        with build_opener(NoRedirect).open(request,timeout=20):
+            raise RuntimeError('Echo cine must require a verified account')
+    except HTTPError as error:
+        if error.code!=401 or 'no-store' not in error.headers.get('Cache-Control','') or 'cookie' not in error.headers.get('Vary','').lower():
+            raise RuntimeError('Echo cine did not preserve the private account boundary') from error
+    return 'PASS production: Echo cine requires authentication and private no-store'
 
 
 if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=3) as pool:
         for result in pool.map(probe, CHECKS.items()):
             print(result)
-    for path in ('/admin/','/admin/editor.html','/dash/','/respiratory/ventilator/'):
+    for path in ('/admin/','/admin/editor.html','/dash/','/respiratory/ventilator/','/echo/'):
         print(probe_admin(path))
+    print(probe_echo_media())
