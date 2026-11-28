@@ -6,6 +6,7 @@ import {sourceTopic,sourceCategories} from './catalog.mjs';
 import {createTrendSelector} from './trends.mjs';
 import {ENGLISH_PROMPT,ENGLISH_SCHEMA,englishMaterial,validateEnglish} from './english.mjs';
 import {verifyPublicDelivery} from './publication.mjs';
+import {queueHealth} from './health.mjs';
 const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'',anon=Deno.env.get('SUPABASE_ANON_KEY')||'';
 const token=Deno.env.get('TELEGRAM_BOT_TOKEN')||'';
 const uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v);
@@ -304,6 +305,14 @@ Deno.serve(async req=>{
    }return reply({error:'invalid_action'},400);
   }
   const actor=await admin(req);
+  if(action==='health'){
+   const incoming=req.headers.get('X-Gerami-Request-ID')||'',requestId=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(incoming)?incoming:crypto.randomUUID(),started=performance.now();
+   const finish=(body,status=200)=>{
+    try{console.info(JSON.stringify({component:'editorial-health',requestId,status,durationMs:Math.round(performance.now()-started)}));}catch{}
+    const response=reply(body,status);response.headers.set('X-Gerami-Request-ID',requestId);return response;
+   };
+   try{return finish(await queueHealth(db));}catch{return finish({error:'health_unavailable'},503);}
+  }
   if(action==='review-groups')return reply(await rpc('review_groups',{p_view:body.view==='history'?'history':'drafts',p_offset:Number.isInteger(body.offset)&&body.offset>=0?body.offset:0}));
   if(action==='list'){
    const offset=Number.isInteger(body.offset)&&body.offset>=0&&body.offset<=100000?body.offset:0;

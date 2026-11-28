@@ -1,3 +1,4 @@
+import {queueHealth} from '../backend/editorial/functions/gerami-editorial/health.mjs';
 import {ENGLISH_PROMPT,ENGLISH_SCHEMA,englishMaterial,validateEnglish} from '../backend/editorial/functions/gerami-editorial/english.mjs';
 import {clinicalEdition} from '../backend/editorial/functions/gerami-editorial/clinical.mjs';
 import fs from 'node:fs/promises';import assert from 'node:assert/strict';import * as core from '../backend/editorial/functions/gerami-editorial/core.mjs';import {createTelegramEditorial} from '../backend/editorial/functions/gerami-editorial/telegram.mjs';import {createEditorialMedia} from '../backend/editorial/functions/gerami-editorial/media.mjs';import {sourceTopic,sourceCategories} from '../backend/editorial/functions/gerami-editorial/catalog.mjs';import {verifyPublicDelivery} from '../backend/editorial/functions/gerami-editorial/publication.mjs';import {createTrendSelector} from '../backend/editorial/functions/gerami-editorial/trends.mjs';
@@ -100,11 +101,13 @@ const fakeFetch=async(url,options={})=>{
  throw Error('Unexpected network '+url);
 };
 const source=(await fs.readFile('backend/editorial/functions/gerami-editorial/index.ts','utf8')).replace(/^import[^\n]+\n/gm,'');
-const bindings={ENGLISH_PROMPT,ENGLISH_SCHEMA,englishMaterial,validateEnglish,clinicalEdition,createTelegramEditorial,createEditorialMedia,sourceTopic,sourceCategories,createTrendSelector,verifyPublicDelivery};const run=new Function('Deno','EdgeRuntime','fetch',...Object.keys(bindings),...Object.keys(core),source);
+const bindings={queueHealth,ENGLISH_PROMPT,ENGLISH_SCHEMA,englishMaterial,validateEnglish,clinicalEdition,createTelegramEditorial,createEditorialMedia,sourceTopic,sourceCategories,createTrendSelector,verifyPublicDelivery};const run=new Function('Deno','EdgeRuntime','fetch',...Object.keys(bindings),...Object.keys(core),source);
 run({env:{get:key=>env[key]},serve:fn=>handler=fn},{waitUntil:p=>pending.push(p)},fakeFetch,...Object.values(bindings),...Object.entries(core).map(([key,value])=>key==='verifyOIDC'?async token=>{assert.equal(token,'fixture-publisher');return {run_id:'123'};}:value));
 const post=(action,body={},authorization='Bearer valid.session.token.value')=>handler(new Request(core.PROJECT+'/functions/v1/gerami-editorial/'+action,{method:'POST',headers:{Authorization:authorization},body:JSON.stringify(body)}));
 assert.equal((await handler(new Request(core.PROJECT+'/functions/v1/gerami-editorial/list'))).status,405);
 for(enabledRole of ['user','secretary'])assert.equal((await post('list')).status,403);enabledRole='admin';assert.equal((await post('list')).status,200);
+for(enabledRole of ['user','secretary'])assert.equal((await post('health')).status,403);enabledRole='admin';
+const health=await post('health',{table:'auth.users',limit:1000});assert.equal(health.status,200);const healthBody=await health.json();assert.equal(healthBody.oldestApproved,null);assert.equal(Object.keys(healthBody).length,8);assert.equal(modelCalls,0,'health never invokes generation');
 assert.equal((await post('callback',{callback_query:{from:{id:999},message:{chat:{id:123,type:'private'}},data:'webpost:a:'+'b'.repeat(32)}},'Bearer private-service')).status,403);
 assert.equal((await post('job',{id:'00000000-0000-4000-8000-000000000001',capability:'b'.repeat(64)})).status,403);
 const payload={id:'00000000-0000-4000-8000-000000000001',capability:'a'.repeat(64)};

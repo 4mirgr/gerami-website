@@ -4,12 +4,13 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000},timezoneId:'America/Los_Angeles'}),calls=[];
  await page.clock.install({time:new Date('2026-11-25T21:30:00Z')});
- let dailyCount=2,manualPhase='queued',manualReady=false;const manualId='00000000-0000-4000-8000-000000000099';
+ let dailyCount=2,manualPhase='queued',manualReady=false,healthFailure=false;const manualId='00000000-0000-4000-8000-000000000099';
  await page.route('**/api/cms/status',r=>r.fulfill({json:{configured:true}}));
  const draft={id:'00000000-0000-4000-8000-000000000001',revision:1,status:'draft',content:{title:'فشار خون را بهتر بشناسیم',paragraphs:['متن اول\n\nادامه همان پاراگراف','متن دوم','متن سوم'],summary:'خلاصه',tags:['فشار خون','قلب'],hashtags:['#قلب','#سلامت']},category:'قلب',source:{topic_id:'cardio-htn',source_note:'بازنویسی آموزشی از بانک پرسش'},preview:null,options:[{id:'00000000-0000-4000-8000-000000000004',label:'گزینه بالینی',preview:'/assets/uploads/editorial-144aec866a6e19ae1a9d002dee8cbc9d6eb19b258befc1723476194e17ba488d.jpg',selected:false},{id:'00000000-0000-4000-8000-000000000005',label:'گزینه توضیحی',preview:'/assets/uploads/editorial-1888e783e172b7ff7bee50e3232fe83a178de02c0ba3cee7e5fca825c1a0ee61.jpg',selected:false}]};
  draft.snapshot_hash='a'.repeat(64);
  const clinician={...structuredClone(draft),id:'00000000-0000-4000-8000-000000000002',source:{...draft.source,audience:'professional'},options:[{id:'other1',preview:'/assets/uploads/editorial-1e627847ddb98c2030419de7b4e14f5854d1dfccc53bd5e37ff9ecb67d9e1b0e.jpg',label:'تصویر سوم'},{id:'other2',preview:'/assets/uploads/editorial-fed07c41362974017a2fba3a67a7aa9a93ebd3c0f7a45278451cd3113cc9b9b3.jpg',label:'تصویر چهارم'}]};
  await page.route('**/api/editorial/*',async r=>{const action=r.request().url().split('/').pop(),body=r.request().postDataJSON();calls.push({action,body});
+  if(action==='health')return r.fulfill({status:healthFailure?503:200,headers:{'X-Gerami-Request-ID':'00000000-0000-4000-8000-000000000088'},json:healthFailure?{error:'health_unavailable'}:{observedAt:'2026-11-25T21:30:00Z',oldestApproved:{status:'approved',created_at:'2026-11-25T20:30:00Z',approved_at:'2026-11-25T20:30:00Z',updated_at:'2026-11-25T21:00:00Z',scheduled_for:'2030-01-01T00:00:00Z'}}});
   if(action==='detail')return r.fulfill({json:{draft:body.id==='00000000-0000-4000-8000-000000000003'?{...structuredClone(draft),id:body.id,job_id:manualId,status:'draft',content:{...draft.content,title:'پیشنهاد تازه آماده شد'}}:draft}});
   if(action==='retry'){draft.status='approved';draft.error_code=null;draft.publication_retry_at=null;return r.fulfill({json:{ok:true}});}
   if(action==='reopen'){draft.status='draft';draft.error_code=null;draft.publication_retry_at=null;draft.revision++;return r.fulfill({json:{ok:true}});}
@@ -35,7 +36,7 @@ try{
  await page.route('**/api/editorial/review-groups',r=>r.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
  await page.goto('http://127.0.0.1:4173/admin/#auto-posts');
  await page.getByRole('button',{name:'تلاش دوباره'}).click();await page.getByText('پیش‌نویس‌های تلگرام',{exact:true}).waitFor();
- assert(!calls.some(c=>['covers','schedule'].includes(c.action)));
+ assert(!calls.some(c=>['covers','schedule','health'].includes(c.action)),'private metadata is not fetched at startup');
  await page.getByRole('button',{name:'مشاهده تاریخچه'}).click();
  await page.getByText('تاریخچه خالی است.').waitFor();
  await page.getByRole('button',{name:'بازگشت به پیش‌نویس‌ها'}).click();
@@ -56,6 +57,19 @@ try{
  await page.getByRole('button',{name:'تلاش دوباره برای تصاویر'}).click();
  await sibling.getByText('ویرایش متن و تصویر').click();
  await sibling.getByLabel('عنوان',{exact:true}).fill('ویرایش ذخیره نشده پزشک');
+ const healthPanel=page.locator('.editorial-health');
+ await healthPanel.locator(':scope > summary').click();await healthPanel.getByText('وضعیت صف دریافت شد.',{exact:true}).waitFor();
+ assert.equal(calls.filter(c=>c.action==='health').length,1);assert.match(await healthPanel.locator('.editorial-health-queue').innerText(),/قدیمی‌ترین تایید/);
+ await healthPanel.locator(':scope > summary').click();await healthPanel.locator(':scope > summary').click();assert.equal(calls.filter(c=>c.action==='health').length,1,'reopening does not start another request');
+ const beforeQueue=await healthPanel.locator('.editorial-health-queue').innerText();healthFailure=true;await healthPanel.getByRole('button',{name:'تازه‌کردن وضعیت صف'}).click();
+ await healthPanel.getByText('دریافت وضعیت صف کامل نشد.',{exact:false}).waitFor();assert.equal(await healthPanel.locator('.editorial-health-queue').innerText(),beforeQueue,'failed refresh preserves the last dated snapshot');
+ assert.match(await healthPanel.locator('.editorial-health-readings').innerText(),/00000000-0000-4000-8000-000000000088/);
+ assert.equal(await healthPanel.locator('.editorial-health-readings code').getAttribute('dir'),'ltr','request identifiers keep their original order in Persian');
+ assert.equal(await sibling.getByLabel('عنوان',{exact:true}).inputValue(),'ویرایش ذخیره نشده پزشک','monitoring failure must preserve unsaved edits');
+ await page.setViewportSize({width:390,height:844});await healthPanel.scrollIntoViewIfNeeded();
+ assert(await healthPanel.evaluate(n=>n.scrollWidth<=n.clientWidth+2),'health metadata and request IDs must fit mobile width');
+ await healthPanel.screenshot({path:'/tmp/gerami-editorial-health.png'});await page.setViewportSize({width:1440,height:1000});
+ await healthPanel.locator(':scope > summary').click();healthFailure=false;
  assert.equal(await card.getByRole('button',{name:'انتشار همین حالا برای عموم'}).isDisabled(),true);
  await card.getByRole('button',{name:'انتخاب تصویر',exact:true}).nth(1).click();
  await card.getByText('نسخه 2',{exact:false}).waitFor();

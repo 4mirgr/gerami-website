@@ -4,6 +4,26 @@ Updated 2026-11-28 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Private editorial health and request tracing · 2026-11-28 UTC
+
+The protected editorial inbox adds an initially closed health panel. Queue metadata
+loads only on first expansion or explicit refresh. The existing inbox, edits and
+physician approvals remain independent. Seven parallel read-only lookups return at
+most one row each and omit article text, account identifiers, errors containing text,
+credentials and fabricated totals. Dates retain their meaning as queue/state updates;
+future schedules are not labeled failures. The measured empty-queue lookups do not
+justify adding indexes.
+
+The current tab keeps at most 50 editorial request timings in memory. A p95 is shown
+only after five samples and explicitly includes network/server time for this tab,
+not visitor or global field data. Reload clears the samples. A fresh first-party
+request UUID is forwarded to the existing editorial function and returned on errors.
+Safe logs contain only an allowlisted action, status, duration and request ID; never
+request bodies, credentials, account IDs or private copy. Manual upstream redirects,
+live role checks, CSRF and no-store responses remain enforced. Deploy the matching
+Edge bundle before releasing the client/proxy. Full hosted gates and the final live
+release receipt remain required. Details and recovery limits: `docs/maintenance-2026-11-28.md`.
+
 ## IntMed maintenance checkpoint · 2026-11-28 UTC
 
 The reviewed IntMed pin includes a single bounded publisher deadline, an incremental
@@ -18,9 +38,10 @@ commit. Local focused publisher/quality/state checks pass. Local npm installatio
 was blocked by the environment registry policy (workerd 403), so local full runtime
 checks are not claimed. Hosted CI installs the locked tools; never bypass its gates.
 Final deployment evidence belongs in the annotated release tag after live checks.
-The next tranche adds lazy private admin health/performance visibility; it is not
-claimed implemented by this pin checkpoint. Accounts, mounted apps and other pins
-remain independent. No real draft publication is used as a test.
+That checkpoint is live and verified in annotated tag
+`release/intmed-maintenance-2026-11-28` (root 541d3a1, Cloudflare c9fd4040).
+The following health tranche is recorded separately. Accounts, mounted apps and
+other pins remain independent. No real draft publication is used as a test.
 
 ## AUS application emails and PDF attachments · 2026-11-28 UTC
 

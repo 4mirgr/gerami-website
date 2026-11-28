@@ -1,5 +1,7 @@
 import {displayText} from '../js/site-model.mjs';
 import {createTehranPicker} from './tehran-calendar.mjs';
+import {createRequestMetrics,createHealthPanel} from './editorial-health.mjs';
+const requestMetrics=createRequestMetrics();
 /* Private server-backed drafts. Never copy this inbox into public SiteStore documents. */
 const messages={invalid_schedule:'تاریخ و ساعت آینده را به وقت تهران انتخاب کنید.',invalid_settings:'تعداد، ساعت و موضوعات برنامه را بررسی کنید.',cover_required:'یک تصویر برای همین نسخه انتخاب کنید.',image_options_pending:'تصویر تازه آماده نشده است. دوباره بررسی کنید.',stale_revision:'نسخه تغییر کرده است؛ فهرست را تازه کنید.',draft_locked:'این نسخه در حال انتشار است و فعلاً قابل ویرایش نیست.',provider_quota:'سهمیه سرویس تولید متن کافی نیست؛ پیش‌نویس‌های قبلی محفوظ‌اند.',sign_in_required:'دوباره با حساب مدیر وارد شوید.'};
 const copyErrors={
@@ -15,8 +17,12 @@ const copyErrors={
  invalid_tag:['tags','هر هشتگ باید حداکثر ۴۵ نویسه باشد. از حروف، عدد، فاصله، زیرخط یا خط تیره استفاده کنید.']
 };
 async function api(action,data={}){
+ const started=performance.now();let status=0,requestId='';
+ try{
  const r=await fetch('/api/editorial/'+action,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',referrerPolicy:'same-origin',signal:AbortSignal.timeout(24000),body:JSON.stringify(data)});
+ requestId=r.headers.get('X-Gerami-Request-ID')||'';
  const v=await r.json();
+ status=r.status;
  if(!r.ok){
   const issue=copyErrors[v.error];
   const error=new Error(issue?'ویرایش ذخیره نشد. '+issue[1]:messages[v.error]||'درخواست کامل نشد ('+(v.error||r.status)+').');
@@ -24,6 +30,7 @@ async function api(action,data={}){
   throw error;
  }
  return v;
+ }finally{try{requestMetrics.record({action,status,requestId,durationMs:performance.now()-started});}catch{/* Monitoring stays independent of editing. */}}
 }
 const el=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=displayText(String(text));if(cls)n.className=cls;return n;};
 const labels={draft:'منتظر بازبینی',approved:'تأییدشده؛ در صف انتشار',publishing:'در حال بررسی و ثبت',verifying:'در انتظار نسخه زنده',published:'منتشرشده',rejected:'کنار گذاشته‌شده',publish_error:'خطای انتشار',queued:'در صف',processing:'تولید در حال انجام',complete:'انجام‌شده',error:'خطا',waiting_provider:'منتظر سرویس تولید متن'};
@@ -289,11 +296,12 @@ function edition(host,d){
 }
 export async function editorialEditor(host,offset=0,view='drafts'){
  if(location.hash!=='#auto-posts')return;
- const previous=sessions.get(host);if(previous)clearInterval(previous.timer);
+ const previous=sessions.get(host);if(previous){clearInterval(previous.timer);previous.cleanup?.();}
  const session={timer:null};sessions.set(host,session);
  const active=()=>host.isConnected&&location.hash==='#auto-posts'&&sessions.get(host)===session;
  const notice=el('p','','notice');notice.setAttribute('role','status');
  host.replaceChildren(el('h2',view==='drafts'?'پیش‌نویس‌های تلگرام':'تاریخچه پیشنهادها'),notice);
+ const health=createHealthPanel({api,metrics:requestMetrics,active});session.cleanup=health.dispose;host.append(health.element);
  const work=async(fn,b)=>{if(b)b.disabled=true;delete notice.dataset.error;try{await fn();}catch(e){notice.textContent=e.message;notice.dataset.error='true';}finally{if(b)b.disabled=false;}};
  const button=(label,fn)=>actionButton(label,b=>work(()=>fn(b),b));
  try{
@@ -367,7 +375,7 @@ export async function editorialEditor(host,offset=0,view='drafts'){
   }
   async function showSchedule(){scheduleRequested=true;area.replaceChildren(el('p','در حال دریافت برنامه…'));try{const data=await api('schedule',manualJob?{job_id:manualJob}:{});if(!active())return;renderSettings(data);}catch{area.replaceChildren(el('p','دریافت برنامه ممکن نشد.'),button('تلاش دوباره برای دریافت برنامه',showSchedule));}}
   async function poll(){
-   if(!active()){clearInterval(session.timer);return;}if(polling)return;polling=true;
+   if(!active()){clearInterval(session.timer);session.cleanup();return;}if(polling)return;polling=true;
    try{const [groups,status]=await Promise.all([api('review-groups',{offset,view}),(scheduleRequested||manualJob)?api('schedule',manualJob?{job_id:manualJob}:{}):Promise.resolve(null)]);
     const tracked=status?.jobs.find(j=>j.id===manualJob);if(tracked?.draft_id&&!groups.drafts.some(d=>d.id===tracked.draft_id)){const {draft}=await api('detail',{id:tracked.draft_id});if(draft)groups.drafts.unshift(draft);}
     if(!active())return;updateGroups(groups);if(status)updateJobs(status);}
@@ -375,6 +383,6 @@ export async function editorialEditor(host,offset=0,view='drafts'){
    finally{polling=false;}
   }
   schedule.ontoggle=()=>{if(schedule.open&&!scheduleRequested)showSchedule();};
-  session.timer=setInterval(()=>{if(!document.hidden)poll();else if(!active())clearInterval(session.timer);},6000);
+  session.timer=setInterval(()=>{if(!document.hidden)poll();else if(!active()){clearInterval(session.timer);session.cleanup();}},6000);
  }catch(e){if(!notice.isConnected||!active())return;notice.dataset.error='true';notice.textContent='دریافت پیشنهادها ممکن نشد. '+e.message;host.append(button('تلاش دوباره',()=>editorialEditor(host,offset,view)));}
 }
