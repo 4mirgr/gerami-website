@@ -4,6 +4,24 @@ Updated 2026-11-28 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## IntMed maintenance checkpoint · 2026-11-28 UTC
+
+The reviewed IntMed pin includes a single bounded publisher deadline, an incremental
+content-quality gate and scoped internal-trigger ACL SQL. Existing canonical content
+is byte-for-byte preserved. New public teaching drafts cannot bypass review; original
+source-bank answers do not acquire invented rationales. The weekly audit uses pinned
+official Node 24 Actions. Source CI includes the real PostgreSQL ACL regression.
+
+Release requires successful exact-source CI, the complete root browser/combined-build
+gate, separately verified backend deployment and the actual Cloudflare production
+commit. Local focused publisher/quality/state checks pass. Local npm installation
+was blocked by the environment registry policy (workerd 403), so local full runtime
+checks are not claimed. Hosted CI installs the locked tools; never bypass its gates.
+Final deployment evidence belongs in the annotated release tag after live checks.
+The next tranche adds lazy private admin health/performance visibility; it is not
+claimed implemented by this pin checkpoint. Accounts, mounted apps and other pins
+remain independent. No real draft publication is used as a test.
+
 ## AUS application emails and PDF attachments · 2026-11-28 UTC
 
 Arash’s application editor supports changes to all four cover-letter paragraphs. The preview distinguishes the brief email from the practice-specific cover letter and displays the two reviewed PDFs. Individual, batch and scheduled application approvals bind both files. The AUS source repository documents the private writing profile and the independent Worker contract. The host release tag records the frontend and Worker verification.
