@@ -13,7 +13,7 @@
   },
   "ventilator": {
     "repository": "https://github.com/4mirgr/Respiratory-ventilator.git",
-    "commit": "742efc437d6dc0069073ae621f263325c5a6f49d",
+    "commit": "8597b97b45085ed21abc6924083fff699fac0357",
     "public_directory": ".",
     "mount": "respiratory/ventilator"
   },

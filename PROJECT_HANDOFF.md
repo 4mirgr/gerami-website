@@ -106,6 +106,10 @@ The simulator identifies itself as «ونتیلاتور» in Persian and `Ventil
 
 The owner moved the simulator from `/ventilator/` to `/respiratory/ventilator/`. The old address and its old launcher assets redirect through the Pages middleware to the new path. The new mount keeps the same website account gate. Signup, password login, OAuth return, public portfolio links and the scoped install manifest use the new path. The new path is the reviewed public mount in the combined build.
 
+## Ventilator holds and regional teaching view · 2026-11-28
+
+The Ventilator source pin 8597b97 adds optional inspiratory and expiratory hold maneuvers to modeled passive breaths, with zero-flow waveform segments and educational pressure estimates. Its two-region teaching view shows relative fast and slow regional filling and emptying for heterogeneous cases such as COPD and ARDS. Both languages and compact viewport navigation are preserved. The existing shared-account gate and separate future entitlement plan still apply. Source tests and browser verification precede this release; the annotated release tag records the final merged website commit, production deployment and live checks.
+
 ## Ventilator compact lesson pages · 2026-11-28
 
 The simulator pin 742efc4 splits each ventilation mode description, clinical use and monitor cues into separate reader pages. This keeps the BPAP lesson within a 320 × 568 viewport in Persian and English. Source tests and targeted browser checks passed before release. The user requested a full review; physiology and route audits found no other reproducible regression.
