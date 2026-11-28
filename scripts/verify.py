@@ -53,7 +53,7 @@ for file in [ROOT / 'index.html', *sorted((ROOT / 'pages').glob('*.html'))]:
         errors.append(f'{file.relative_to(ROOT)}: external resources {page.external_resources}')
 
 for path in ('index.html', 'pages/projects.html'):
-    expected = [('intmed', 'https://drgerami-md.ir/intmed/')]
+    expected = [('intmed', 'https://drgerami-md.ir/intmed/'), ('echo', '/echo/')]
     if path == 'pages/projects.html':
         expected.append(('spirometry', 'https://drgerami-md.ir/respiratory/spirometry/'))
     if pages[(ROOT / path).resolve()].app_entries != expected:
@@ -70,6 +70,9 @@ for file, page in pages.items():
         target = ((ROOT / path.lstrip('/')) if path.startswith('/') else (file.parent / path)).resolve() if path else file
         if not target.is_relative_to(ROOT):
             errors.append(f'{file.name}: path escapes site: {reference}')
+            continue
+        # Echo is a reviewed compiled mount, validated in the combined artifact.
+        if path in ('/echo', '/echo/'):
             continue
         if path == '/projects':
             target = ROOT / 'pages/projects.html'

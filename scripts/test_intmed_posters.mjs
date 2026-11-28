@@ -27,7 +27,7 @@ try {
  const nojs=await browser.newPage({javaScriptEnabled:false,viewport:{width:390,height:844}});await nojs.goto(origin + '/');assert.equal(await nojs.locator('[data-intmed-poster]').getAttribute('src'),homeImages.fa.path);
  await page.getByRole('link',{name:'View all projects and their details'}).or(page.getByRole('link',{name:'توضیحات و مشاهده ی همه ی پروژه ها'})).click();
  assert.equal(new URL(page.url()).pathname,'/projects');
- assert.equal(await page.locator('.project-feature').count(),4);
+ assert.equal(await page.locator('.project-feature').count(),5);
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:900});
   for(const heading of await page.locator('#spirometry h2,#clinic-demo h2').all())assert.ok(await heading.evaluate(el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1),'single-line project title');

@@ -1,5 +1,6 @@
 import {accountFromRequest} from '../server/account.mjs';
 import {handleAccountRequest} from './api/account/[[path]].js';
+import {resolveEducationAccess} from '../server/education-access.mjs';
 const publicEntry=new Set(['/admin/login','/admin/login.html','/admin/login.mjs','/admin/login.css','/admin/github-session.mjs']);
 const protectedPath=path=>/^\/(?:admin|dash)(?:\/|$)/i.test(path);
 export async function onRequest({request,env,next}){
@@ -16,7 +17,29 @@ export async function onRequest({request,env,next}){
   return env.ASSETS.fetch(entry);
  }
  try{for(let i=0;i<3&&decoded.includes('%');i++)decoded=decodeURIComponent(decoded);}catch{return new Response('Invalid path',{status:400});}
+ if(decoded.includes('%'))return new Response('Invalid path',{status:400,headers:{'Cache-Control':'no-store'}});
  const normalized=new URL(url.origin+decoded.replaceAll('\\','/').replace(/\/{2,}/g,'/')).pathname;
+ if(/^\/echo(?:\/|$)/i.test(url.pathname)||/^\/echo(?:\/|$)/i.test(normalized)){
+  const headers=new Headers({'Cache-Control':'private, no-store','Vary':'Cookie','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Type':'text/plain; charset=utf-8'});
+  if(url.pathname!==normalized||!/^\/echo(?:\/|$)/.test(url.pathname))return new Response('Invalid path',{status:400,headers});
+  let account,allowed=false;
+  try{account=await accountFromRequest(request);allowed=await resolveEducationAccess(account,'echo');}catch(error){
+   if(![400,401,403].includes(error.status))return new Response('Account service unavailable',{status:503,headers});
+  }
+  const entry=['/echo','/echo/','/echo/index','/echo/index.html'].includes(normalized);
+  if(!account){
+   if(entry){headers.set('Location','/pages/account.html?next=%2Fecho%2F');return new Response(null,{status:302,headers});}
+   return new Response('Sign in required',{status:401,headers});
+  }
+  if(!allowed)return new Response('Module access required',{status:403,headers});
+  if(entry&&normalized!=='/echo/'){headers.set('Location','/echo/'+url.search);return new Response(null,{status:308,headers});}
+  const response=await next(),privateHeaders=new Headers(response.headers);
+  for(const [name,value] of headers){
+   if(name==='content-type')continue;
+   if(name==='vary')privateHeaders.append(name,value);else privateHeaders.set(name,value);
+  }
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers:privateHeaders});
+ }
  if(/^\/ventilator(?:\/|$)/i.test(normalized)){
   if(url.pathname!==normalized||!/^\/ventilator(?:\/|$)/.test(url.pathname))return new Response('Invalid path',{status:400,headers:{'Cache-Control':'no-store'}});
   const destination='/respiratory'+normalized+url.search;

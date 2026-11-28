@@ -5,8 +5,8 @@
       "en": "Medical Education Software | Dr. Amir Houshang Gerami"
     },
     "text-002": {
-      "fa": "پروژه‌های دکتر امیرهوشنگ گرامی در سلامت دیجیتال و آموزش پزشکی شامل IntMed برای مطالعه طب داخلی، شبیه‌ساز ونتیلاتور و نمونه پنل پرونده سلامت بیمار.",
-      "en": "Explore digital health and medical education software by Dr. Amir Houshang Gerami, including IntMed, a ventilator simulator and a patient health record prototype."
+      "fa": "پروژه‌های دکتر امیرهوشنگ گرامی در سلامت دیجیتال و آموزش پزشکی شامل IntMed، شبیه‌ساز ونتیلاتور، کارگاه اکوکاردیوگرافی EchoLab و نمونه پنل پرونده سلامت بیمار.",
+      "en": "Explore digital health and medical education software by Dr. Amir Houshang Gerami, including IntMed, Ventilator, EchoLab echocardiography training and a patient health record prototype."
     },
     "text-003": {
       "fa": "رفتن به محتوای اصلی",
@@ -37,8 +37,8 @@
       "en": "Health and medical education projects"
     },
     "text-022": {
-      "fa": "ابزار مطالعه، شبیه‌ساز تنفس یا پنل پرونده سلامت را انتخاب کنید.",
-      "en": "Choose a study platform, respiratory learning tool or health record preview."
+      "fa": "ابزار مطالعه، شبیه‌ساز تنفس، کارگاه اکو یا پنل پرونده سلامت را انتخاب کنید.",
+      "en": "Choose a study platform, respiratory simulator, echo workshop or health record preview."
     },
     "text-026": {
       "fa": "آموزش پزشکی",
@@ -79,6 +79,22 @@
     "text-050": {
       "fa": "© دکتر امیرهوشنگ گرامی. تمامی حقوق محفوظ است.",
       "en": "© Dr. Amir Houshang Gerami. All rights reserved."
+    },
+    "text-060": {
+      "fa": "مهارت‌های تصویربرداری قلب",
+      "en": "Cardiac imaging skills"
+    },
+    "text-061": {
+      "fa": "کارگاه تعاملی آموزش اکوکاردیوگرافی با کنترل پروب و حالت‌های B، M، Color، PW، CW و TDI.",
+      "en": "An interactive echocardiography workshop with probe controls and B, M, Color, PW, CW and TDI modes."
+    },
+    "text-062": {
+      "fa": "برش‌های مدل آموزشی و سیگنال داپلر را تمرین کنید و کلیپ‌های واقعی با منبع و مجوز مشخص را جداگانه ببینید. این ابزار برای یادگیری است و کاربرد تشخیصی ندارد.",
+      "en": "Practise scan planes and Doppler signals in a teaching model, and separately explore real cine clips with their sources and licences. This is a learning tool, not a diagnostic system."
+    },
+    "text-063": {
+      "fa": "ورود به EchoLab",
+      "en": "Open EchoLab"
     }
   },
   "links": {

@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import MagicMock, patch
-from live_health import CHECKS, probe, probe_admin
+from live_health import CHECKS, probe, probe_admin, probe_echo_media
 from urllib.error import HTTPError
 from io import BytesIO
 
@@ -51,6 +51,18 @@ class LiveHealth(unittest.TestCase):
             for target in ['https://evil.test/admin/login.html','http://drgerami-md.ir/admin/login.html','javascript:/admin/login.html','https://user@drgerami-md.ir/admin/login.html']:
                 opener.return_value.open.side_effect=HTTPError('https://drgerami-md.ir/admin/',302,'redirect',{'Location':target},BytesIO())
                 with self.assertRaises(RuntimeError):probe_admin('/admin/')
+
+    def test_echo_return_destination_and_media_privacy_are_required(self):
+        with patch('live_health.build_opener') as opener:
+            opener.return_value.open.side_effect=HTTPError('https://drgerami-md.ir/echo/',302,'redirect',{'Location':'/pages/account.html?next=%2Fecho%2F'},BytesIO())
+            self.assertIn('require authentication',probe_admin('/echo/'))
+            opener.return_value.open.side_effect=HTTPError('https://drgerami-md.ir/echo/',302,'redirect',{'Location':'/pages/account.html?next=%2Fadmin%2F'},BytesIO())
+            with self.assertRaises(RuntimeError):probe_admin('/echo/')
+            for status,headers in [(200,{}),(302,{'Location':'/pages/account'}),(401,{'Cache-Control':'public, max-age=3600'}),(401,{'Cache-Control':'no-store'})]:
+                opener.return_value.open.side_effect=HTTPError('https://drgerami-md.ir/echo/media/a4c-normal.webm',status,'fixture',headers,BytesIO())
+                with self.assertRaises(RuntimeError):probe_echo_media()
+            opener.return_value.open.side_effect=HTTPError('https://drgerami-md.ir/echo/media/a4c-normal.webm',401,'private',{'Cache-Control':'private, no-store','Vary':'Cookie'},BytesIO())
+            self.assertIn('private no-store',probe_echo_media())
 
 
 if __name__ == '__main__':

@@ -58,7 +58,7 @@ try{
   spirometry.on('response',response=>{if(response.status()>=400)appFailures.push(response.url());});
   await spirometry.goto(origin+'/projects');
   assert.equal(await spirometry.locator('link[rel=canonical]').getAttribute('href'),'https://drgerami-md.ir/projects');
-  assert.equal(await spirometry.locator('.project-feature').count(),4);
+  assert.equal(await spirometry.locator('.project-feature').count(),5);
   await spirometry.locator('#spirometry [data-app-entry]').click();
   await spirometry.waitForURL(origin+'/respiratory/spirometry/');
   await spirometry.getByRole('heading',{name:'اسپیرومتری',exact:true}).waitFor();

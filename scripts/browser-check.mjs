@@ -32,11 +32,15 @@ try {
   const requests = [];
   let loadResolve;
   let ausConfigMode = 'ready';
+  let sharedAccountFixtures = false;
   socket.addEventListener('message', event => {
     const message = JSON.parse(event.data);
     if (message.method === 'Fetch.requestPaused') {
-      const unavailable = ausConfigMode === 'unavailable';
-      const body = unavailable ? {error:'AUS_APP binding missing (synthetic test)'} : {mode:'cloud',authRequired:true,supabaseUrl:'https://example.supabase.co',publishableKey:'sb_publishable_synthetic_test'};
+      const requestURL = message.params.request.url;
+      const accountFixture = sharedAccountFixtures && requestURL === baseURL+'/api/account/session' ? {authenticated:false,account:null,canRefresh:false}
+        : sharedAccountFixtures && requestURL === baseURL+'/api/account/providers' ? {google:false,email:true,signup:true} : null;
+      const unavailable = !accountFixture && ausConfigMode === 'unavailable';
+      const body = accountFixture || (unavailable ? {error:'AUS_APP binding missing (synthetic test)'} : {mode:'cloud',authRequired:true,supabaseUrl:'https://example.supabase.co',publishableKey:'sb_publishable_synthetic_test'});
       send('Fetch.fulfillRequest',{requestId:message.params.requestId,responseCode:unavailable?503:200,responseHeaders:[{name:'Content-Type',value:'application/json'},{name:'Cache-Control',value:'no-store'}],body:Buffer.from(JSON.stringify(body)).toString('base64')},message.sessionId).catch(error=>errors.push(String(error)));
     }
     if (message.id && pending.has(message.id)) {
@@ -94,7 +98,7 @@ try {
         assert.equal(state.overflow,false,'Horizontal overflow '+width+' '+language+' '+page);
         assert.equal(state.headings,1,page); assert.deepEqual(state.untranslated,[],'Localized values on /'+page+' in '+language);
         if (page === '' || page === 'pages/projects.html') {
-          const entries = [['intmed',projectOrigin+'/intmed/']];
+          const entries = [['intmed',projectOrigin+'/intmed/'],['echo',baseURL+'/echo/']];
           if (page === 'pages/projects.html') entries.push(['spirometry',projectOrigin+'/respiratory/spirometry/']);
           assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-app-entry]')].map(link=>[link.dataset.appEntry,link.href])"), entries, 'Project entries must stay on the preview or production origin');
         }
@@ -153,7 +157,7 @@ try {
   await navigate('');
   assert.match(await evaluate("document.querySelector('.hero-introduction').textContent"),/دکتر امیرهوشنگ گرامی/);
   assert.equal(await evaluate("document.querySelector('[data-language-toggle]').hidden"),true);
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-app-entry]')].map(link=>link.href)"),[projectOrigin+'/intmed/']);
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-app-entry]')].map(link=>link.href)"),[projectOrigin+'/intmed/',baseURL+'/echo/']);
   await evaluate("document.querySelector('.mobile-menu summary').click()");
   assert.equal(await evaluate("document.querySelector('.mobile-menu').open"),true);
   await call('Emulation.setScriptExecutionDisabled',{value:false});
@@ -174,15 +178,45 @@ try {
     }
     assert.equal(await evaluate("!!document.querySelector('[role=alert]') && document.querySelector('#login-email') === null"),true,'Missing gateway must fail closed');
     await call('Fetch.disable');
+    sharedAccountFixtures=true;
+    await call('Fetch.enable',{patterns:[
+      {urlPattern:baseURL+'/api/account/session',requestStage:'Request'},
+      {urlPattern:baseURL+'/api/account/providers',requestStage:'Request'},
+    ]});
     await navigate('intmed/');
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('#loginGate')).display!=='none'"),true,'IntMed login gate loads');
-    assert.equal(await evaluate("typeof window.IntMedBackend"),'object','IntMed backend adapter is present');
-    assert.equal(await evaluate("new URL(document.querySelector('link[rel=manifest]').getAttribute('href'),location.href).pathname"),'/intmed/manifest.webmanifest');
-    const scope = await evaluate("Promise.race([navigator.serviceWorker.ready.then(registration=>new URL(registration.scope).pathname),new Promise(resolve=>setTimeout(()=>resolve('timeout'),7000))])");
+    for(let i=0;i<100;i++){
+      if(await evaluate("location.pathname==='/pages/account.html' && !!document.querySelector('[data-account-form=login]')").catch(()=>false))break;
+      await new Promise(resolve=>setTimeout(resolve,25));
+    }
+    assert.deepEqual(await evaluate("({path:location.pathname,next:new URLSearchParams(location.search).get('next')})"),{path:'/pages/account.html',next:'/intmed/'},'Anonymous IntMed must return to the common account page with its destination');
+    assert.equal(await evaluate("document.querySelector('[data-account-form=login]').offsetParent!==null && document.querySelector('#account-profile').hidden"),true,'The shared password form must be visible for an anonymous visitor');
+    assert.equal(await evaluate("typeof window.IntMedBackend === 'undefined' && document.querySelector('#appRoot')===null"),true,'Private IntMed startup must wait for shared identity and native educational authorization');
+    const manifest = await evaluate(`(async()=>{
+      const entry=new URL('/intmed/',location.origin),documentText=await fetch(entry,{cache:'no-store'}).then(response=>{if(!response.ok)throw Error('IntMed entry unavailable');return response.text()});
+      const html=new DOMParser().parseFromString(documentText,'text/html'),manifestURL=new URL(html.querySelector('link[rel=manifest]').getAttribute('href'),entry);
+      const data=await fetch(manifestURL).then(response=>{if(!response.ok)throw Error('IntMed manifest unavailable');return response.json()});
+      return {path:manifestURL.pathname,scope:new URL(data.scope,manifestURL).pathname,start:new URL(data.start_url,manifestURL).pathname};
+    })()`);
+    assert.deepEqual(manifest,{path:'/intmed/manifest.webmanifest',scope:'/intmed/',start:'/intmed/'},'The actual IntMed entry and manifest must retain their application scope');
+    // Anonymous startup deliberately does not load the private application/PWA.
+    // Install the real assembled worker independently; signed-in startup and
+    // cached legacy upgrades have dedicated shared-account browser fixtures.
+    const scope = await evaluate(`Promise.race([(async()=>{
+      const registration=await navigator.serviceWorker.register('/intmed/sw.js',{scope:'/intmed/'});
+      if(!registration.active)await new Promise((resolve,reject)=>{
+        const worker=registration.installing||registration.waiting;
+        if(!worker){reject(Error('IntMed worker did not install'));return;}
+        const changed=()=>{if(worker.state==='activated')resolve();else if(worker.state==='redundant')reject(Error('IntMed worker installation failed'));};
+        worker.addEventListener('statechange',changed);changed();
+      });
+      return new URL(registration.scope).pathname;
+    })(),new Promise(resolve=>setTimeout(()=>resolve('timeout'),7000))])`);
     assert.equal(scope,'/intmed/','IntMed worker must not control the personal site or AUS');
+    await call('Fetch.disable');
+    sharedAccountFixtures=false;
     await navigate('');
     assert.equal(await evaluate("navigator.serviceWorker.controller === null"),true,'Personal homepage stays outside the IntMed worker scope');
-    console.log('PASS: Real AUS login loads under /aus/ with synthetic public config, no private dashboard before login, and missing gateway fails closed; IntMed login, assets and backend adapter load under /intmed/; installed worker is scoped to /intmed/. No real user or API writes were made.');
+    console.log('PASS: Real AUS login loads under /aus/ with synthetic public config, no private dashboard before login, and missing gateway fails closed; anonymous IntMed returns to shared sign-in before private startup; its actual manifest and independently installed worker remain scoped to /intmed/. No real user or API writes were made.');
   }
   await navigate('');
   await evaluate("document.documentElement.lang === 'en' && document.querySelector('[data-language-toggle]').click()");

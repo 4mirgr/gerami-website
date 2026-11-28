@@ -25,6 +25,12 @@ jobs:
         run: python scripts/check_site.py --browser
       - name: Build and verify the pinned independent applications
         run: python scripts/build_cloudflare.py
+      - name: Verify shared account flow in assembled IntMed
+        run: |
+          node scripts/test_intmed_shared_browser.mjs _site
+          node scripts/test_intmed_legacy_sw.mjs _site
+      - name: Verify compiled Echo with the shared account handlers
+        run: node scripts/test_echo_mounted_browser.mjs _site
       - name: Verify deploy asset graph, transfer budget and repeat-navigation cache
         run: node scripts/test_public_assets_browser.mjs _site
       - name: Keep visual evidence
