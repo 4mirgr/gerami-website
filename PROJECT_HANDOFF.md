@@ -4,14 +4,22 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
-## Education guide copy · 2026-11-29
+## Learning menu and plan settings · 2026-11-29
 
-The owner requested removing the misplaced/missing-topic contact hint from the
-library/workshop guide. The source removes that paragraph and its unused English
-mapping. This release changes guide copy only. The preceding Learning stage is
-live and verified in `release/learning-language-2026-11-29` (root58a501a).
-Exact source/root checks and production evidence for this copy change belong in
-`release/remove-guide-note-2026-11-29` after live verification.
+The owner moved Learning out of the upper quick controls into the lower tab row.
+Persian order is Learning, Library & workshop, Images & algorithms, Dashboard,
+then Management for authorized administrators. IDs, routing and saved plans stay
+stable. Study-plan settings use aligned four-column desktop/two-column tablet/
+single-column phone fields with Vazirmatn and native WebKit date/time text styles.
+The selected Gregorian exam date shows its full Jalali equivalent; minutes show a
+human-readable duration. English and Persian previews keep unsaved values.
+Planning copy is concise, source-intake guidance lives with lesson sources, and
+retry is shown only after failed sync. The requested guide contact hint is removed
+in both languages. Existing model, persistence and Chromium tests cover these
+changes, 320/390/900/1440px, five navigation tabs and control alignment/fonts.
+The preceding release is `release/learning-language-2026-11-29` (root58a501a).
+Final exact-source/root checks and live evidence belong in
+`release/learning-layout-2026-11-29` after production verification.
 
 ## Learning, educational profiles and Google settings · 2026-11-29
 
