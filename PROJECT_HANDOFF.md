@@ -1,8 +1,12 @@
 # Canonical project handoff / راهنمای ادامهٔ پروژه
 
-Updated 2026-11-28 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant source before editing. Final live release receipts are stored in annotated Git tags under `release/`; fetch tags and read the newest relevant tag message for the actual merge SHA, deployment ID and verification. A tag is created only after live checks succeed. This is current state; dated documents and old chat summaries are historical evidence, not authority over later owner decisions. Keep this file updated alongside each meaningful change, with actual tests and remote/deployment results. Never equate local edits, a commit, a push, CI, and live deployment.
+Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant source before editing. Final live release receipts are stored in annotated Git tags under `release/`; fetch tags and read the newest relevant tag message for the actual merge SHA, deployment ID and verification. A tag is created only after live checks succeed. This is current state; dated documents and old chat summaries are historical evidence, not authority over later owner decisions. Keep this file updated alongside each meaningful change, with actual tests and remote/deployment results. Never equate local edits, a commit, a push, CI, and live deployment.
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
+
+## AUS Google consent popup · 2026-11-29 UTC
+
+The AUS browser launches Google consent from a fresh blank popup that retains its origin on the signed-in app's single-use ticket POST. The canonical Worker still rejects missing or untrusted origins. The Chrome regression captures the real POST headers when the opener serves `no-referrer`. An expired or rejected grant requires the affected owner to consent again. The host release tag records the exact frontend and Worker verification.
 
 ## Echo and shared educational accounts · 2026-11-28 UTC
 
