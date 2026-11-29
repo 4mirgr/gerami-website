@@ -1,5 +1,5 @@
 // Hosted IntMed consumes only safe identity metadata. JWTs stay in HttpOnly cookies.
-import {accountAPI,getSession,changed} from './account-client.mjs';
+import {accountAPI,getSession,changed,clearOfflineEducation} from './account-client.mjs';
 
 const NEXT='/intmed/',REAUTH_KEY='intmed_shared_reauth';
 const SCRIPT_NAMES=['config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-app.js','js/intmed-pwa.js'];
@@ -103,7 +103,7 @@ export async function bootstrapIntmed(){
    signOut:async()=>{
     const current=await getSession();if(current?.id!==owner)throw failSession(error('account_changed',409));
     // Identity binding is checked again in the account handler before revocation.
-    await accountAPI('logout',{expectedSubject:owner});try{localStorage.removeItem('decap-cms-user');}catch{}changed(null);clear();
+    await accountAPI('logout',{expectedSubject:owner});await clearOfflineEducation();try{localStorage.removeItem('decap-cms-user');}catch{}changed(null);clear();
    },
    openLogin:(mode='login')=>{location.assign(accountURL(mode));return Promise.reject(error('sign_in_required',401));},
    recover:identity=>typeof identity==='string'&&identity.includes('@')?accountAPI('recover',{email:identity}):shared.openLogin('recover'),

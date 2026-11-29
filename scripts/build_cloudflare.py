@@ -19,6 +19,7 @@ SITE_FILES = ('index.html', 'favicon.svg', 'apple-touch-icon.png', 'site.webmani
 SITE_DIRS = ('pages', 'css', 'js', 'assets', 'content', 'admin', 'dash')
 VENTILATOR_FILES = (
     'index.html', 'app.js', 'content.js', 'model.js', 'organ-motion.js', 'waveforms.js',
+    'offline-access.js', 'service-worker.js',
     'device.css', 'organ-motion.css', 'styles.css', 'manifest.webmanifest', 'manifest.en.webmanifest',
     'assets/Vazirmatn-OFL.txt', 'assets/Vazirmatn.woff2', 'assets/alveoli.webp',
     'assets/heart-lungs.webp', 'assets/ventilator-housing.webp', 'assets/favicon.png',
@@ -197,6 +198,14 @@ def validate_static_app(name, source):
     )
     if result.returncode:
         raise RuntimeError(f'{name} validation failed:\n' + result.stdout[-4000:])
+    if name == 'ventilator':
+        contract = subprocess.run(
+            ['node', 'scripts/test_offline_lease.mjs', str(source)], cwd=ROOT, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        if contract.returncode:
+            raise RuntimeError('Ventilator signed offline lease contract failed:\n' + contract.stdout[-4000:])
+        print('PASS ventilator signed offline lease contract', flush=True)
     if git(source, 'status', '--porcelain', '--untracked-files=all'):
         raise RuntimeError(f'{name} validation modified the checkout; refusing to publish')
     print(f'PASS {name}: ' + ' '.join(STATIC_APP_CHECK), flush=True)
