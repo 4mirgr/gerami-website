@@ -4,6 +4,26 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Classic IntMed navigation and original topic actions · 2026-11-29
+
+The owner requested more classic, raised buttons inside the blue command deck.
+The lower navigation fills its box with equal-width desktop columns and two
+full-width mobile columns; the authorized administrator's fifth tab spans the
+last row. Active, hover, pressed and keyboard-focus states remain distinct.
+Upper controls use the same subtle raised surfaces. Existing menu order and
+internal IDs stay stable.
+
+The owner's clarification identifies the heart, tag and mastery controls under
+each topic, not the disclosure arrows. Their original outlined heart and readable
+text pills are restored by removing the generated-symbol overrides. The compact
+lesson content-type symbols remain. Existing like/tag/mastery values, user notes
+and learning state are untouched. Mobile titles occupy a separate row so the
+restored controls fit naturally. Focused source browser tests cover both languages,
+320/390/900/1440px, four/five tabs, full-row coverage, original action visibility
+and like/unlike persistence. Full exact-source and host gates are required before
+production; final evidence belongs in `release/intmed-classic-controls-2026-11-29`.
+The preceding waiting-panel release remains in place.
+
 ## Branded IntMed account waiting panel · 2026-11-29
 
 The hosted shared-account bootstrap now uses the existing IntMed logo, a compact
