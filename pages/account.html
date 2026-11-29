@@ -64,6 +64,7 @@
         <label><span data-fa="ایمیل" data-en="Email">ایمیل</span><input name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" required></label>
         <label><span data-fa="نام کاربری دلخواه" data-en="Choose a username">نام کاربری دلخواه</span><input name="username" autocomplete="username" dir="ltr" minlength="3" maxlength="64" pattern="[a-z0-9_.\-]{3,64}" required><small data-fa="حروف کوچک لاتین، عدد، نقطه، خط تیره و زیرخط" data-en="Lowercase letters, digits, dot, dash and underscore">حروف کوچک لاتین، عدد، نقطه، خط تیره و زیرخط</small></label>
         <label><span data-fa="رمز دلخواه؛ حداقل ۱۲ کاراکتر" data-en="Choose a password; at least 12 characters">رمز دلخواه؛ حداقل ۱۲ کاراکتر</span><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+        <fieldset id="intmed-signup-enrollment" hidden disabled></fieldset>
         <button class="button" type="submit" data-fa="ساخت حساب و تأیید ایمیل" data-en="Create account and confirm email">ساخت حساب و تأیید ایمیل</button>
       </form>
       <form method="post" action="/api/account/recover" data-account-form="recover" hidden>
@@ -82,6 +83,7 @@
         <a class="button" href="/admin/" data-manager-only hidden><img src="/assets/identity/admin/gear-48.png" alt="" width="28" height="28"><span data-fa="داشبورد مدیریت سایت" data-en="Site dashboard">داشبورد مدیریت سایت</span></a>
         <a class="button button-secondary" href="https://drgerami-md.ir/intmed/"><img src="/assets/identity/intmed-project-icon.webp" alt="" width="28" height="28"><span data-fa="ورود به IntMed" data-en="Open IntMed">ورود به IntMed</span></a>
       </div>
+      <details id="google-settings"><summary data-fa="اتصال به گوگل" data-en="Google connection">اتصال به گوگل</summary><div id="google-connection-settings" hidden></div></details>
       <details id="password-settings"><summary data-fa="تعیین یا تغییر رمز عبور" data-en="Set or change password">تعیین یا تغییر رمز عبور</summary><form method="post" action="/api/account/password" id="password-form"><label><span data-fa="رمز جدید؛ حداقل ۱۲ کاراکتر" data-en="New password; at least 12 characters">رمز جدید؛ حداقل ۱۲ کاراکتر</span><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><button class="button" type="submit" data-fa="ذخیره رمز" data-en="Save password">ذخیره رمز</button></form></details>
       <button class="button button-secondary" type="button" id="account-logout" data-fa="خروج از حساب" data-en="Sign out">خروج از حساب</button>
     </div>

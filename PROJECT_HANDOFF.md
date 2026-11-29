@@ -8,6 +8,49 @@ Use plain Persian ه in site copy, including words like «درباره من» an
 
 The owner approved a staged commercial path: individual web subscription, an educational pilot, institutional licensing and then an Android APK. The implementation and cross-project handoff are in `docs/ventilator-monetization-apk-2026-11-29.md`; the simulator repository carries the detailed `MONETIZATION_AND_APK_ROADMAP_FA.md`. Existing shared identity remains. Website roles do not confer paid access, and IntMed retains its native subscription/approval boundary. No price, payment provider, premium feature matrix or Android signing identity has been chosen; no purchase or premium denial is live. The source and host changes at this stage are documentation and readiness only. Keep current free access until the concrete product matrix and server entitlement are implemented and reviewed. This decision supersedes older blanket statements against future educational monetization; the separate Clinic patient-data and paid-hosting deferral still applies. The simulator documentation commit is `90f7b367d3b089c478af069f1d47c9b6babe75ed`; its public file allowlist is unchanged. Local `check_site.py --browser`, combined build (836 public files), built public-assets browser check and mounted Echo browser check passed before the host PR. Record CI, merge and live deployment only after they happen.
 
+## Learning, educational profiles and Google settings · 2026-11-29
+
+The owner renamed the private IntMed Classroom display to «آموزش» / Learning and
+its previous education tab to «کتابخانه و کارگاه» / Library & workshop. Internal
+keys and attempt history stay stable. The source adds lazy private learning plans,
+exam-date/daily-budget calculation, explicit Calendar links/ICS, complete FA/EN
+new lesson overlays, compact generated topic symbols and consistent Vazirmatn
+clock/sync typography. An authenticated synthetic audit covers generic UI across education, dashboard,
+account, management and library controls. Translated plan views preserve current
+unit assignments, chapters, capacity and modification times after replanning.
+The shared-language engine audits unknown strings; legacy
+clinical prose is preserved and must not be described as fully translated.
+
+Account settings now expose an initially collapsed bilingual Google identity-link
+panel. Live identity/status is checked only on expansion; CSRF, subject-bound
+HttpOnly PKCE state and callback validation prevent silently replacing another
+account. Identity linking does not grant Calendar write access. Google is still
+disabled until the owner saves a dedicated Web OAuth Client ID/secret in Supabase
+and manual linking is enabled; never request secrets in chat or alter the Ista
+client. Callback: https://upwbktvnybsjugdegjji.supabase.co/auth/v1/callback.
+
+Shared signup adds self-reported learning role/field only for next=/intmed/:
+Nurse, resident years1–4 and Other with a valid named field. Server validation
+passes only sanitized educational metadata; generic/Echo signup, account roles,
+IntMed approval and entitlements remain independent. New account-only modules are
+excluded from homepage modulepreload. The IntMed bootstrap module is likewise
+excluded from unrelated homepage preloads. Its pre-application approval/error gate
+now honors the shared language preference and can toggle FA/EN before native
+scripts load, with no extra account requests or authentication behavior changes. Native IntMed educational validation has a
+separate guarded SQL upgrade and PostgreSQL regression. The upgrade passed hosted
+PostgreSQL tests and was applied: function OID17666, postgres ownership, SECURITY
+DEFINER and postgres/service_role-only execution ACL remain intact.
+
+Focused source/model/browser tests, root Google/enrollment/shared-account tests
+and actual font/mobile checks pass locally. This root workspace has no .git and
+registry access is blocked; the full local check stops at the existing home
+snapshot Git-revision assertion, so no full local combined-build pass is claimed.
+The first coherent source and root checkpoint passed hosted PostgreSQL/browser/
+combined-build gates. The final language/display-only follow-up must pass the same
+exact-source and root gates before merge. Preserve the concurrent AUS consent recovery pin from PR113.
+Deployment is not confirmed until a release receipt records the exact commit and
+Cloudflare deployment after public checks.
+
 ## AUS Google consent popup · 2026-11-29 UTC
 
 The AUS browser launches Google consent from a fresh blank popup that retains its origin on the signed-in app's single-use ticket POST. The canonical Worker still rejects missing or untrusted origins. The Chrome regression captures the real POST headers when the opener serves `no-referrer`. An expired or rejected grant requires the affected owner to consent again. The host release tag records the exact frontend and Worker verification.

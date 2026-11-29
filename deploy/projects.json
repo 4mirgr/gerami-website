@@ -1,7 +1,7 @@
 {
   "intmed": {
     "repository": "https://github.com/4mirgr/intMed-study-plan.git",
-    "commit": "95d6b17b235ed59600958579814d5a3445c59535",
+    "commit": "e48f7c4ff03e66458e555d151ca2a432bd045b54",
     "public_directory": "docs",
     "mount": "intmed"
   },

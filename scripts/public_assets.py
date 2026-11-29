@@ -76,7 +76,7 @@ def optimize_public_assets(site):
 
     for path in sources:emit(path)
     pages=[site/'index.html',*sorted((site/'pages').glob('*.html')),*sorted((site/'topics').rglob('*.html')),*sorted((site/'articles').rglob('*.html'))]
-    preloads=[mapping[p] for p in sources if p.suffix=='.mjs' and p.name not in ('account-page.mjs','toolbar-search.mjs','search-index.mjs')]
+    preloads=[mapping[p] for p in sources if p.suffix=='.mjs' and p.name not in ('account-page.mjs', 'google-connection.mjs','intmed-enrollment.mjs','intmed-shared-session.mjs','toolbar-search.mjs','search-index.mjs')]
     inline_css_max_bytes=0
     for page in pages:
         text=page.read_text()
