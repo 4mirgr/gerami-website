@@ -3,18 +3,39 @@ import {accountAPI,getSession,changed} from './account-client.mjs';
 
 const NEXT='/intmed/',REAUTH_KEY='intmed_shared_reauth';
 const SCRIPT_NAMES=['config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-app.js','js/intmed-pwa.js'];
-const error=(code,status=0)=>Object.assign(new Error(({sign_in_required:'برای ورود از حساب مشترک سایت استفاده کنید.',intmed_access_pending:'حساب سایت معتبر است؛ دسترسی آموزشی IntMed هنوز تایید نشده یا معلق است.',account_changed:'حساب فعال تغییر کرده است؛ صفحه دوباره باز می‌شود.',account_unavailable:'ارتباط با سرویس حساب برقرار نشد. دوباره تلاش کنید.'})[code]||'درخواست انجام نشد؛ دوباره تلاش کنید.'),{code,status});
+const messages={
+ sign_in_required:['برای ورود از حساب مشترک سایت استفاده کنید.','Sign in with your shared website account.'],
+ intmed_access_pending:['حساب سایت معتبر است؛ دسترسی آموزشی IntMed هنوز تایید نشده یا معلق است.','Your website account is valid. IntMed educational access is awaiting approval or is suspended.'],
+ account_changed:['حساب فعال تغییر کرده است؛ صفحه دوباره باز می‌شود.','The active account changed. The page will reopen.'],
+ account_unavailable:['ارتباط با سرویس حساب برقرار نشد. دوباره تلاش کنید.','The account service could not be reached. Please try again.'],
+ invalid_path:['مسیر درخواست معتبر نیست.','The request path is invalid.'],
+ invalid_response:['پاسخ سرویس حساب معتبر نیست. دوباره تلاش کنید.','The account service returned an invalid response. Please try again.'],
+ invalid_script_contract:['فایل‌های برنامه قابل بررسی نیستند. صفحه را دوباره باز کنید.','The application files could not be verified. Reopen the page.'],
+ script_unavailable:['بارگیری فایل‌های برنامه کامل نشد. دوباره تلاش کنید.','The application files did not finish loading. Please try again.'],
+ session_expired:['زمان نشست آموزشی تمام شده است. برای ادامه دوباره وارد حساب مشترک شوید.','Your study session has expired. Sign in to your shared account again to continue.'],
+ session_unverifiable:['نشست آموزشی قابل بررسی نیست؛ از صفحه حساب دوباره وارد شوید.','Your study session could not be verified. Sign in again from the account page.'],
+ checking:['در حال بررسی حساب سایت و مجوز آموزشی…','Checking your website account and educational access…'],
+ heading:['حساب مشترک IntMed','IntMed shared account'],account:['حساب کاربری سایت','Website account'],projects:['پروژه های آموزشی','Educational projects'],retry:['تلاش مجدد','Try again'],
+ boot_failed:['ورود مشترک کامل نشد؛ دوباره تلاش کنید.','Shared sign-in did not complete. Please try again.'],
+ request_failed:['درخواست انجام نشد؛ دوباره تلاش کنید.','The request did not complete. Please try again.']
+};
+function language(){try{const saved=localStorage.getItem('ahg-lang');if(saved==='en'||saved==='fa')return saved;}catch{}return globalThis.document?.documentElement.lang==='en'?'en':'fa';}
+export const intmedSharedText=(key,locale=language())=>(messages[key]||messages.request_failed)[locale==='en'?1:0];
+const error=(code,status=0)=>Object.assign(new Error(intmedSharedText(code)),{code,status});
 const accountURL=(mode='login',reauth=false)=>'/pages/account.html?'+new URLSearchParams({next:NEXT,...(mode!=='login'?{mode}:{}),...(reauth?{reauth:'1'}:{})});
 function hidePrivateUI(){const app=document.getElementById('appRoot');if(app)app.style.display='none';const gate=document.getElementById('loginGate');if(gate)gate.style.display='none';}
-function status(message,{retry}={}){
+function status(message,{retry,accountHref=accountURL()}={}){
  let region=document.getElementById('intmed-shared-status');
  if(!region){region=document.createElement('section');region.id='intmed-shared-status';region.className='login-gate';region.setAttribute('role','status');document.body.append(region);}
  region.hidden=false;region.style.display='flex';region.replaceChildren();
  const card=document.createElement('div');card.className='login-card';
- const heading=document.createElement('h1');heading.textContent='حساب مشترک IntMed';const text=document.createElement('p');text.textContent=message;
- const account=document.createElement('a');account.href=accountURL();account.textContent='حساب کاربری سایت';const projects=document.createElement('a');projects.href='/projects';projects.textContent='پروژه های آموزشی';projects.style.marginInlineStart='1rem';
+ const locale=language();document.documentElement.lang=locale;document.documentElement.dir=locale==='en'?'ltr':'rtl';
+ const heading=document.createElement('h1');heading.textContent=intmedSharedText('heading');const text=document.createElement('p');text.textContent=intmedSharedText(message);
+ const account=document.createElement('a');account.href=accountHref;account.textContent=intmedSharedText('account');const projects=document.createElement('a');projects.href='/projects';projects.textContent=intmedSharedText('projects');projects.style.marginInlineStart='1rem';
  card.append(heading,text,account,projects);
- if(retry){const button=document.createElement('button');button.type='button';button.textContent='تلاش مجدد';button.onclick=retry;card.append(button);}
+ const toggle=document.createElement('button');toggle.type='button';toggle.textContent=locale==='en'?'FA':'English';toggle.lang='en';toggle.setAttribute('aria-label',locale==='en'?'Switch language to Persian':'تغییر زبان به انگلیسی');toggle.dataset.sharedLanguage='true';
+ toggle.onclick=()=>{const next=language()==='en'?'fa':'en';try{localStorage.setItem('ahg-lang',next);localStorage.setItem('intmed-language',next);}catch{}document.documentElement.lang=next;document.documentElement.dir=next==='en'?'ltr':'rtl';globalThis.IntMedI18n?.setLanguage?.(next);status(message,{retry,accountHref});};card.append(toggle);
+ if(retry){const button=document.createElement('button');button.type='button';button.textContent=intmedSharedText('retry');button.onclick=retry;card.append(button);}
  region.append(card);
 }
 function clearUiAge(){try{['bp_authed','bp_user_id','intmed_session_started','intmed_last_activity'].forEach(key=>{sessionStorage.removeItem(key);localStorage.removeItem(key);});}catch{}}
@@ -50,7 +71,7 @@ export async function bootstrapIntmed(){
  hidePrivateUI();clearLegacyCredentials();
  const fragment=new URLSearchParams(location.hash.slice(1));
  if(fragment.has('access_token')||fragment.has('refresh_token')){history.replaceState(null,'',location.pathname+location.search);booting=false;location.replace(accountURL('recover'));return;}
- status('در حال بررسی حساب سایت و مجوز آموزشی…');
+ status('checking');
  try{
   const account=await getSession();
   if(!account){location.replace(accountURL());return;}
@@ -65,7 +86,7 @@ export async function bootstrapIntmed(){
   const clear=()=>{loggedOut=true;hidePrivateUI();globalThis.INTMED_SHARED_AUTH.session=null;clearUiAge();};
   const failSession=err=>{
    if(err.status===401||err.status===409||err.code==='intmed_access_pending'){
-    clear();if(err.status===409)location.replace(NEXT);else if(err.status===401)location.replace(accountURL());else status(err.message);
+    clear();if(err.status===409)location.replace(NEXT);else if(err.status===401)location.replace(accountURL());else status(err.code||err.message);
    }
    return err;
   };
@@ -93,8 +114,8 @@ export async function bootstrapIntmed(){
      const now=Date.now(),begin=Number(sessionStorage.getItem('intmed_session_started')||now),active=Number(sessionStorage.getItem('intmed_last_activity')||begin);
      if(now-begin<=12*60*60*1000&&now-active<=2*60*60*1000)return;
      expiring=true;sessionStorage.setItem(REAUTH_KEY,JSON.stringify({subject:owner,started:String(account.sessionStartedAt||'unknown')}));hidePrivateUI();
-     shared.signOut().then(()=>location.replace(accountURL('login',true))).catch(()=>{status('زمان نشست آموزشی تمام شده است. برای ادامه دوباره وارد حساب مشترک شوید.');const link=document.querySelector('#intmed-shared-status a');if(link)link.href=accountURL('login',true);}).finally(()=>{expiring=false;});
-    }catch{hidePrivateUI();status('نشست آموزشی قابل بررسی نیست؛ از صفحه حساب دوباره وارد شوید.');}
+     shared.signOut().then(()=>location.replace(accountURL('login',true))).catch(()=>{status('session_expired',{accountHref:accountURL('login',true)});}).finally(()=>{expiring=false;});
+    }catch{hidePrivateUI();status('session_unverifiable');}
    }
   };
   globalThis.INTMED_SHARED_AUTH=shared;
@@ -117,7 +138,7 @@ export async function bootstrapIntmed(){
  }catch(err){
   hidePrivateUI();
   if(err.status===401){location.replace(accountURL());return;}
-  status(err.message||'ورود مشترک کامل نشد؛ دوباره تلاش کنید.',{retry:err.status===403?null:scriptsStarted?()=>location.reload():bootstrapIntmed});
+  status(err.code||err.message||'boot_failed',{retry:err.status===403?null:scriptsStarted?()=>location.reload():bootstrapIntmed});
  }finally{booting=false;}
 }
 if(typeof document!=='undefined'&&/^\/intmed(?:\/|$)/.test(location.pathname))void bootstrapIntmed();
