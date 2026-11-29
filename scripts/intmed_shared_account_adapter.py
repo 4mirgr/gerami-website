@@ -43,7 +43,7 @@ def patch_pwa(source):
     return _once(source,"}).catch(function(){});});", "}).catch(function(){});}\n  if(document.readyState==='complete')registerSharedPwa();else window.addEventListener('load',registerSharedPwa,{once:true});")
 
 
-def patch_index(source,versions=None,bootstrap_digest=None):
+def patch_index(source,versions=None,bootstrap_digest=None,entry_css_digest=None):
     pattern=re.compile(r'<script src="(?P<src>(?:config\.js|js/[a-z0-9-]+\.js)(?:\?v=[a-f0-9]+)?)"></script>')
     matches=list(pattern.finditer(source))
     if tuple(m.group('src').split('?')[0] for m in matches)!=SCRIPT_FILES:
@@ -56,8 +56,10 @@ def patch_index(source,versions=None,bootstrap_digest=None):
     result=source
     for match in reversed(matches):
         result=result[:match.start()]+(replacement if match is matches[0] else '')+result[match.end():]
-    # The hosted entry never flashes a second password form before SSO resolves.
-    result=_once(result,'<div class="login-gate" id="loginGate" dir="rtl" lang="fa">','<section class="login-gate" id="intmed-shared-status" dir="rtl" role="status"><div class="login-card"><h1>ورود مشترک به IntMed</h1><p>در حال بررسی حساب سایت و مجوز آموزشی…</p><a href="/pages/account.html?next=%2Fintmed%2F">ورود یا ساخت حساب مشترک</a></div></section><div class="login-gate" id="loginGate" dir="rtl" lang="fa" style="display:none">')
+    stylesheet='/css/intmed-shared-session.css'+('?v='+entry_css_digest if entry_css_digest else '')
+    # Match the branded loading state before JS; never flash the native password form.
+    entry='''<section class="login-gate" id="intmed-shared-status" dir="rtl" role="status" aria-busy="true" data-state="loading"><div class="login-card shared-entry-card"><div class="shared-entry-top"><span class="shared-entry-wordmark" lang="en">IntMed</span></div><div class="shared-entry-emblem" aria-hidden="true"><img src="/intmed/assets/logo.png" alt="" width="104" height="104" draggable="false"></div><p class="shared-entry-tagline">همراه یادگیری پزشکی شما</p><h1>به IntMed خوش آمدید</h1><p class="shared-entry-message">در حال بررسی حساب سایت و مجوز آموزشی…</p><div class="shared-entry-state"><span class="shared-entry-dot" aria-hidden="true"></span><span>در حال بررسی دسترسی</span></div><div class="shared-entry-progress" role="progressbar" aria-label="در حال بررسی دسترسی"></div><nav class="shared-entry-links" aria-label="پروژه های آموزشی"><a href="/pages/account.html?next=%2Fintmed%2F">حساب کاربری سایت</a><a href="/projects">پروژه های آموزشی</a></nav></div></section>'''
+    result=_once(result,'<div class="login-gate" id="loginGate" dir="rtl" lang="fa">','<link rel="stylesheet" href="'+stylesheet+'">\n'+entry+'<div class="login-gate" id="loginGate" dir="rtl" lang="fa" style="display:none">')
     return result
 
 
@@ -72,7 +74,9 @@ def expected_adapted_files(source_root):
     versions={name:hashlib.sha256(text.encode('utf-8')).hexdigest()[:16] for name,text in originals.items() if name.endswith('.js')}
     bootstrap_file=Path(__file__).resolve().parents[1]/'js/intmed-shared-session.mjs'
     bootstrap_digest=hashlib.sha256(bootstrap_file.read_bytes()).hexdigest()[:16]
-    originals['index.html']=patch_index(originals['index.html'],versions,bootstrap_digest)
+    entry_css_file=bootstrap_file.parents[1]/'css/intmed-shared-session.css'
+    entry_css_digest=hashlib.sha256(entry_css_file.read_bytes()).hexdigest()[:16]
+    originals['index.html']=patch_index(originals['index.html'],versions,bootstrap_digest,entry_css_digest)
     return {name:text.encode('utf-8') for name,text in originals.items()}
 
 

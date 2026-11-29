@@ -4,6 +4,29 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Branded IntMed account waiting panel · 2026-11-29
+
+The hosted shared-account bootstrap now uses the existing IntMed logo, a compact
+glass card, a rotating outline and an indeterminate waiting track. Both animations
+run only while checking access and stop for approval/error states; reduced-motion
+preferences disable them. The saved native `bp_theme` (or system preference) is
+applied before the native application loads. Persian/English text and language
+switching remain local and do not repeat account requests. Links are readable
+44px targets; language selection is a compact control, and retry remains
+available only through the existing failure path. No progress percentage or
+invented completion estimate is displayed.
+
+`css/intmed-shared-session.css` is scoped to the hosted gate and loaded only by
+the IntMed build adapter with its content hash. Initial static markup matches
+the branded loader. The upstream checkout, account/approval checks, script order,
+private learning state and other mounted apps are unchanged. Focused adapter,
+language and real-source browser checks pass, including actual logo delivery,
+320/390/900/1440px sizing, saved dark theme and reduced motion. The local complete
+gate still stops at the existing homepage snapshot assertion (`articleDelivery`
+is absent from the exported workspace snapshot); hosted
+full browser/combined-build checks must pass before merge. Final production
+evidence belongs in `release/intmed-waiting-panel-2026-11-29` after verification.
+
 ## Learning menu and plan settings · 2026-11-29
 
 The owner moved Learning out of the upper quick controls into the lower tab row.
