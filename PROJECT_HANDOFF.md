@@ -4,6 +4,19 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Tehran calendar and aligned study settings · 2026-11-29
+
+The Classroom and Dashboard now use the same Jalali date picker and 24-hour
+Tehran time controls. Date, minutes and time controls share matched widths and
+heights at phone and desktop sizes. The active UI language labels the calendar
+and time fields. Saved civil-date and time values keep their existing formats.
+
+The IntMed mount pins `91ae99fb568f2c28efc2a5afbf755e191c35caac`. The exact mounted
+build, shared-account browser checks and legacy service-worker update passed
+locally. The source project checks and host verification precede Cloudflare
+publication. Store the production receipt in an annotated release tag after
+confirming the active Pages deployment and hosted assets.
+
 ## Branded IntMed account waiting panel · 2026-11-29
 
 The hosted shared-account bootstrap now uses the existing IntMed logo, a compact
