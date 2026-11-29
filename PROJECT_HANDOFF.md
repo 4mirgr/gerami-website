@@ -22,7 +22,8 @@ the branded loader. The upstream checkout, account/approval checks, script order
 private learning state and other mounted apps are unchanged. Focused adapter,
 language and real-source browser checks pass, including actual logo delivery,
 320/390/900/1440px sizing, saved dark theme and reduced motion. The local complete
-gate still stops at the existing missing Git-revision snapshot assertion; hosted
+gate still stops at the existing homepage snapshot assertion (`articleDelivery`
+is absent from the exported workspace snapshot); hosted
 full browser/combined-build checks must pass before merge. Final production
 evidence belongs in `release/intmed-waiting-panel-2026-11-29` after verification.
 
