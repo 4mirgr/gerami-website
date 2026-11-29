@@ -4,6 +4,15 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Education guide copy · 2026-11-29
+
+The owner requested removing the misplaced/missing-topic contact hint from the
+library/workshop guide. The source removes that paragraph and its unused English
+mapping. This release changes guide copy only. The preceding Learning stage is
+live and verified in `release/learning-language-2026-11-29` (root58a501a).
+Exact source/root checks and production evidence for this copy change belong in
+`release/remove-guide-note-2026-11-29` after live verification.
+
 ## Learning, educational profiles and Google settings · 2026-11-29
 
 The owner renamed the private IntMed Classroom display to «آموزش» / Learning and
