@@ -21,6 +21,10 @@ The preceding release is `release/learning-language-2026-11-29` (root58a501a).
 Final exact-source/root checks and live evidence belong in
 `release/learning-layout-2026-11-29` after production verification.
 
+## Ventilator commercialization and APK decision · 2026-11-29
+
+The owner approved a staged commercial path: individual web subscription, an educational pilot, institutional licensing and then an Android APK. The implementation and cross-project handoff are in `docs/ventilator-monetization-apk-2026-11-29.md`; the simulator repository carries the detailed `MONETIZATION_AND_APK_ROADMAP_FA.md`. Existing shared identity remains. Website roles do not confer paid access, and IntMed retains its native subscription/approval boundary. No price, payment provider, premium feature matrix or Android signing identity has been chosen; no purchase or premium denial is live. The source and host changes at this stage are documentation and readiness only. Keep current free access until the concrete product matrix and server entitlement are implemented and reviewed. This decision supersedes older blanket statements against future educational monetization; the separate Clinic patient-data and paid-hosting deferral still applies. The simulator documentation commit is `90f7b367d3b089c478af069f1d47c9b6babe75ed`; its public file allowlist is unchanged. The initial local `check_site.py --browser`, combined build (836 public files), built public-assets browser check and mounted Echo browser check passed. Concurrent PR114 advanced website main; the branch was merged with it and revalidated against the new IntMed pin. The complete `check_site.py --browser`, combined build (849 public files), built public-assets browser check and mounted Echo browser check all passed on the merged branch. Record CI, merge and live deployment only after they happen.
+
 ## Learning, educational profiles and Google settings · 2026-11-29
 
 The owner renamed the private IntMed Classroom display to «آموزش» / Learning and
