@@ -15,11 +15,13 @@ const messages={
  session_expired:['زمان نشست آموزشی تمام شده است. برای ادامه دوباره وارد حساب مشترک شوید.','Your study session has expired. Sign in to your shared account again to continue.'],
  session_unverifiable:['نشست آموزشی قابل بررسی نیست؛ از صفحه حساب دوباره وارد شوید.','Your study session could not be verified. Sign in again from the account page.'],
  checking:['در حال بررسی حساب سایت و مجوز آموزشی…','Checking your website account and educational access…'],
- heading:['حساب مشترک IntMed','IntMed shared account'],account:['حساب کاربری سایت','Website account'],projects:['پروژه های آموزشی','Educational projects'],retry:['تلاش مجدد','Try again'],
+ heading:['به IntMed خوش آمدید','Welcome to IntMed'],account:['حساب کاربری سایت','Website account'],projects:['پروژه های آموزشی','Educational projects'],retry:['تلاش مجدد','Try again'],
+ tagline:['همراه یادگیری پزشکی شما','Your medical learning companion'],loading:['در حال بررسی دسترسی','Checking your access'],attention:['وضعیت دسترسی','Access status'],
  boot_failed:['ورود مشترک کامل نشد؛ دوباره تلاش کنید.','Shared sign-in did not complete. Please try again.'],
  request_failed:['درخواست انجام نشد؛ دوباره تلاش کنید.','The request did not complete. Please try again.']
 };
 function language(){try{const saved=localStorage.getItem('ahg-lang');if(saved==='en'||saved==='fa')return saved;}catch{}return globalThis.document?.documentElement.lang==='en'?'en':'fa';}
+function entryTheme(){let saved;try{saved=localStorage.getItem('bp_theme');}catch{}const theme=['light','dark','night-shift'].includes(saved)?saved:globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme==='dark'?'dark':'light';}
 export const intmedSharedText=(key,locale=language())=>(messages[key]||messages.request_failed)[locale==='en'?1:0];
 const error=(code,status=0)=>Object.assign(new Error(intmedSharedText(code)),{code,status});
 const accountURL=(mode='login',reauth=false)=>'/pages/account.html?'+new URLSearchParams({next:NEXT,...(mode!=='login'?{mode}:{}),...(reauth?{reauth:'1'}:{})});
@@ -27,15 +29,27 @@ function hidePrivateUI(){const app=document.getElementById('appRoot');if(app)app
 function status(message,{retry,accountHref=accountURL()}={}){
  let region=document.getElementById('intmed-shared-status');
  if(!region){region=document.createElement('section');region.id='intmed-shared-status';region.className='login-gate';region.setAttribute('role','status');document.body.append(region);}
- region.hidden=false;region.style.display='flex';region.replaceChildren();
- const card=document.createElement('div');card.className='login-card';
+ const waiting=message==='checking';
+ region.hidden=false;region.style.display='flex';region.dataset.state=waiting?'loading':'attention';region.setAttribute('aria-busy',String(waiting));region.replaceChildren();
+ const card=document.createElement('div');card.className='login-card shared-entry-card';
  const locale=language();document.documentElement.lang=locale;document.documentElement.dir=locale==='en'?'ltr':'rtl';
- const heading=document.createElement('h1');heading.textContent=intmedSharedText('heading');const text=document.createElement('p');text.textContent=intmedSharedText(message);
- const account=document.createElement('a');account.href=accountHref;account.textContent=intmedSharedText('account');const projects=document.createElement('a');projects.href='/projects';projects.textContent=intmedSharedText('projects');projects.style.marginInlineStart='1rem';
- card.append(heading,text,account,projects);
- const toggle=document.createElement('button');toggle.type='button';toggle.textContent=locale==='en'?'FA':'English';toggle.lang='en';toggle.setAttribute('aria-label',locale==='en'?'Switch language to Persian':'تغییر زبان به انگلیسی');toggle.dataset.sharedLanguage='true';
- toggle.onclick=()=>{const next=language()==='en'?'fa':'en';try{localStorage.setItem('ahg-lang',next);localStorage.setItem('intmed-language',next);}catch{}document.documentElement.lang=next;document.documentElement.dir=next==='en'?'ltr':'rtl';globalThis.IntMedI18n?.setLanguage?.(next);status(message,{retry,accountHref});};card.append(toggle);
- if(retry){const button=document.createElement('button');button.type='button';button.textContent=intmedSharedText('retry');button.onclick=retry;card.append(button);}
+ const top=document.createElement('div');top.className='shared-entry-top';
+ const brand=document.createElement('span');brand.className='shared-entry-wordmark';brand.textContent='IntMed';brand.lang='en';
+ const toggle=document.createElement('button');toggle.className='shared-entry-language';toggle.type='button';toggle.textContent=locale==='en'?'FA':'English';toggle.lang='en';toggle.setAttribute('aria-label',locale==='en'?'Switch language to Persian':'تغییر زبان به انگلیسی');toggle.dataset.sharedLanguage='true';
+ toggle.onclick=()=>{const next=language()==='en'?'fa':'en';try{localStorage.setItem('ahg-lang',next);localStorage.setItem('intmed-language',next);}catch{}document.documentElement.lang=next;document.documentElement.dir=next==='en'?'ltr':'rtl';globalThis.IntMedI18n?.setLanguage?.(next);status(message,{retry,accountHref});};top.append(brand,toggle);
+ const emblem=document.createElement('div');emblem.className='shared-entry-emblem';emblem.setAttribute('aria-hidden','true');
+ const logo=document.createElement('img');logo.src=NEXT+'assets/logo.png';logo.alt='';logo.width=104;logo.height=104;logo.draggable=false;emblem.append(logo);
+ const tagline=document.createElement('p');tagline.className='shared-entry-tagline';tagline.textContent=intmedSharedText('tagline');
+ const heading=document.createElement('h1');heading.textContent=intmedSharedText('heading');
+ const text=document.createElement('p');text.className='shared-entry-message';text.textContent=intmedSharedText(message);
+ const state=document.createElement('div');state.className='shared-entry-state';
+ const dot=document.createElement('span');dot.className='shared-entry-dot';dot.setAttribute('aria-hidden','true');
+ const label=document.createElement('span');label.textContent=intmedSharedText(waiting?'loading':'attention');state.append(dot,label);
+ card.append(top,emblem,tagline,heading,text,state);
+ if(waiting){const progress=document.createElement('div');progress.className='shared-entry-progress';progress.setAttribute('role','progressbar');progress.setAttribute('aria-label',intmedSharedText('loading'));card.append(progress);}
+ if(retry){const button=document.createElement('button');button.className='shared-entry-retry';button.type='button';button.textContent=intmedSharedText('retry');button.onclick=retry;card.append(button);}
+ const links=document.createElement('nav');links.className='shared-entry-links';links.setAttribute('aria-label',intmedSharedText('projects'));
+ const account=document.createElement('a');account.href=accountHref;account.textContent=intmedSharedText('account');const projects=document.createElement('a');projects.href='/projects';projects.textContent=intmedSharedText('projects');links.append(account,projects);card.append(links);
  region.append(card);
 }
 function clearUiAge(){try{['bp_authed','bp_user_id','intmed_session_started','intmed_last_activity'].forEach(key=>{sessionStorage.removeItem(key);localStorage.removeItem(key);});}catch{}}
@@ -68,7 +82,7 @@ let started=false,booting=false;
 export async function bootstrapIntmed(){
  if(started||booting)return;
  booting=true;let scriptsStarted=false;
- hidePrivateUI();clearLegacyCredentials();
+ entryTheme();hidePrivateUI();clearLegacyCredentials();
  const fragment=new URLSearchParams(location.hash.slice(1));
  if(fragment.has('access_token')||fragment.has('refresh_token')){history.replaceState(null,'',location.pathname+location.search);booting=false;location.replace(accountURL('recover'));return;}
  status('checking');
