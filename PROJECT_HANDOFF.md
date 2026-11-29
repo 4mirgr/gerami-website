@@ -29,7 +29,10 @@ Shared signup adds self-reported learning role/field only for next=/intmed/:
 Nurse, resident years1–4 and Other with a valid named field. Server validation
 passes only sanitized educational metadata; generic/Echo signup, account roles,
 IntMed approval and entitlements remain independent. New account-only modules are
-excluded from homepage modulepreload. Native IntMed educational validation has a
+excluded from homepage modulepreload. The IntMed bootstrap module is likewise
+excluded from unrelated homepage preloads. Its pre-application approval/error gate
+now honors the shared language preference and can toggle FA/EN before native
+scripts load, with no extra account requests or authentication behavior changes. Native IntMed educational validation has a
 separate guarded SQL upgrade and PostgreSQL regression. The upgrade passed hosted
 PostgreSQL tests and was applied: function OID17666, postgres ownership, SECURITY
 DEFINER and postgres/service_role-only execution ACL remain intact.
