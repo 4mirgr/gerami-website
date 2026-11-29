@@ -11,7 +11,10 @@ its previous education tab to «کتابخانه و کارگاه» / Library & w
 keys and attempt history stay stable. The source adds lazy private learning plans,
 exam-date/daily-budget calculation, explicit Calendar links/ICS, complete FA/EN
 new lesson overlays, compact generated topic symbols and consistent Vazirmatn
-clock/sync typography. The shared-language engine audits unknown strings; legacy
+clock/sync typography. An authenticated synthetic audit covers generic UI across education, dashboard,
+account, management and library controls. Translated plan views preserve current
+unit assignments, chapters, capacity and modification times after replanning.
+The shared-language engine audits unknown strings; legacy
 clinical prose is preserved and must not be described as fully translated.
 
 Account settings now expose an initially collapsed bilingual Google identity-link
@@ -27,14 +30,17 @@ Nurse, resident years1–4 and Other with a valid named field. Server validation
 passes only sanitized educational metadata; generic/Echo signup, account roles,
 IntMed approval and entitlements remain independent. New account-only modules are
 excluded from homepage modulepreload. Native IntMed educational validation has a
-separate guarded SQL upgrade and PostgreSQL regression.
+separate guarded SQL upgrade and PostgreSQL regression. The upgrade passed hosted
+PostgreSQL tests and was applied: function OID17666, postgres ownership, SECURITY
+DEFINER and postgres/service_role-only execution ACL remain intact.
 
 Focused source/model/browser tests, root Google/enrollment/shared-account tests
 and actual font/mobile checks pass locally. This root workspace has no .git and
 registry access is blocked; the full local check stops at the existing home
 snapshot Git-revision assertion, so no full local combined-build pass is claimed.
-The actual repository CI must run all PostgreSQL/browser/combined-build gates
-before merge. Preserve the concurrent AUS consent recovery pin from PR113.
+The first coherent source and root checkpoint passed hosted PostgreSQL/browser/
+combined-build gates. The final language/display-only follow-up must pass the same
+exact-source and root gates before merge. Preserve the concurrent AUS consent recovery pin from PR113.
 Deployment is not confirmed until a release receipt records the exact commit and
 Cloudflare deployment after public checks.
 
