@@ -4,6 +4,23 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Learning menu and plan settings · 2026-11-29
+
+The owner moved Learning out of the upper quick controls into the lower tab row.
+Persian order is Learning, Library & workshop, Images & algorithms, Dashboard,
+then Management for authorized administrators. IDs, routing and saved plans stay
+stable. Study-plan settings use aligned four-column desktop/two-column tablet/
+single-column phone fields with Vazirmatn and native WebKit date/time text styles.
+The selected Gregorian exam date shows its full Jalali equivalent; minutes show a
+human-readable duration. English and Persian previews keep unsaved values.
+Planning copy is concise, source-intake guidance lives with lesson sources, and
+retry is shown only after failed sync. The requested guide contact hint is removed
+in both languages. Existing model, persistence and Chromium tests cover these
+changes, 320/390/900/1440px, five navigation tabs and control alignment/fonts.
+The preceding release is `release/learning-language-2026-11-29` (root58a501a).
+Final exact-source/root checks and live evidence belong in
+`release/learning-layout-2026-11-29` after production verification.
+
 ## Ventilator commercialization and APK decision · 2026-11-29
 
 The owner approved a staged commercial path: individual web subscription, an educational pilot, institutional licensing and then an Android APK. The implementation and cross-project handoff are in `docs/ventilator-monetization-apk-2026-11-29.md`; the simulator repository carries the detailed `MONETIZATION_AND_APK_ROADMAP_FA.md`. Existing shared identity remains. Website roles do not confer paid access, and IntMed retains its native subscription/approval boundary. No price, payment provider, premium feature matrix or Android signing identity has been chosen; no purchase or premium denial is live. The source and host changes at this stage are documentation and readiness only. Keep current free access until the concrete product matrix and server entitlement are implemented and reviewed. This decision supersedes older blanket statements against future educational monetization; the separate Clinic patient-data and paid-hosting deferral still applies. The simulator documentation commit is `90f7b367d3b089c478af069f1d47c9b6babe75ed`; its public file allowlist is unchanged. The initial local `check_site.py --browser`, combined build (836 public files), built public-assets browser check and mounted Echo browser check passed. Concurrent PR114 advanced website main; the branch was merged with it and revalidated against the new IntMed pin. The complete `check_site.py --browser`, combined build (849 public files), built public-assets browser check and mounted Echo browser check all passed on the merged branch. Record CI, merge and live deployment only after they happen.
