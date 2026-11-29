@@ -33,7 +33,7 @@ if(process.argv.includes('--browser')){
   assert.equal(await region.getAttribute('data-state'),'attention');assert.equal(await region.getAttribute('aria-busy'),'false');assert.equal(await region.getByRole('progressbar').count(),0);
   const before=calls;await toggle.click();await page.getByText('حساب سایت معتبر است؛ دسترسی آموزشی IntMed هنوز تایید نشده یا معلق است.').waitFor();assert.equal(calls,before,'Language changes must not repeat Auth requests');
   assert.equal(await page.evaluate(()=>localStorage.getItem('ahg-lang')),'fa');
-  await toggle.click();assert.equal(await page.evaluate(()=>document.documentElement.dir),'ltr');
+  await toggle.click();assert.equal(await page.evaluate(()=>document.documentElement.dir),'ltr');assert.equal(await region.getAttribute('dir'),'ltr');
   mode='unavailable';await page.reload();await page.getByText('The account service could not be reached. Please try again.').waitFor();
   assert(!/[\u0600-\u06ff]/.test(await region.innerText()));assert.equal(await page.getByRole('button',{name:'Try again'}).count(),1);
   const unavailableCalls=calls;await toggle.click();await toggle.click();assert.equal(calls,unavailableCalls);

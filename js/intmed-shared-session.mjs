@@ -33,6 +33,7 @@ function status(message,{retry,accountHref=accountURL()}={}){
  region.hidden=false;region.style.display='flex';region.dataset.state=waiting?'loading':'attention';region.setAttribute('aria-busy',String(waiting));region.replaceChildren();
  const card=document.createElement('div');card.className='login-card shared-entry-card';
  const locale=language();document.documentElement.lang=locale;document.documentElement.dir=locale==='en'?'ltr':'rtl';
+ region.lang=locale;region.dir=locale==='en'?'ltr':'rtl';
  const top=document.createElement('div');top.className='shared-entry-top';
  const brand=document.createElement('span');brand.className='shared-entry-wordmark';brand.textContent='IntMed';brand.lang='en';
  const toggle=document.createElement('button');toggle.className='shared-entry-language';toggle.type='button';toggle.textContent=locale==='en'?'FA':'English';toggle.lang='en';toggle.setAttribute('aria-label',locale==='en'?'Switch language to Persian':'تغییر زبان به انگلیسی');toggle.dataset.sharedLanguage='true';

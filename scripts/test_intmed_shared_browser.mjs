@@ -58,6 +58,10 @@ try{
   for(const link of await waiting.locator('nav a').all())assert((await link.boundingBox()).height>=44);
   if(process.env.INTMED_GATE_SCREENSHOT_DIR){await fs.mkdir(process.env.INTMED_GATE_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.INTMED_GATE_SCREENSHOT_DIR,'waiting-'+width+'.png')});}
  }
+ await waiting.locator('[data-shared-language]').click();await page.setViewportSize({width:320,height:900});
+ assert(!/[\u0600-\u06ff]/.test(await waiting.innerText()));assert.equal(await waiting.getAttribute('dir'),'ltr');assert.equal(await waiting.locator('.shared-entry-card').evaluate(el=>getComputedStyle(el).direction),'ltr');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ if(process.env.INTMED_GATE_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.INTMED_GATE_SCREENSHOT_DIR,'waiting-en-320.png')});
+ await waiting.locator('[data-shared-language]').click();
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await waiting.locator('.shared-entry-emblem').evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
  await page.emulateMedia({reducedMotion:'no-preference'});await page.setViewportSize({width:1280,height:900});
  holdStartup=false;resumeStartup();await page.locator('#appRoot').waitFor({state:'visible',timeout:25000});
