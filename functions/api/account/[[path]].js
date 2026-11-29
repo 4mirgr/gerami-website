@@ -1,6 +1,8 @@
 import {AccountError,upstream,readAccount,accountFromRequest,cookieValue,cookie,clearAccountCookies,sessionCookies,newFlow,encode,decode,safeNext,COOKIE_ACCESS,COOKIE_REFRESH,COOKIE_FLOW} from '../../../server/account.mjs';
 import {AUTH_URL} from '../../../server/shared-auth-config.mjs';
 import {clearCMSCookie} from '../../../server/cms-access.mjs';
+import {googleActor,googleUser,googleContext,googleProviders,authorizeGoogleLink} from '../../../server/google-link.mjs';
+import {intmedEnrollment} from '../../../server/intmed-enrollment.mjs';
 const reply=(data,status=200,cookies=[])=>{
  const headers=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex,nofollow','Vary':'Cookie'});
  for(const c of cookies)headers.append('Set-Cookie',c);
@@ -57,6 +59,7 @@ export async function handleAccountRequest(request,path){
  const url=new URL(request.url);
  const urlEncoded=/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers.get('Content-Type')||'');
  const formLogin=request.method==='POST'&&path==='login'&&urlEncoded;
+ let googleCallback=false;
  try{
   if(['GET','HEAD'].includes(request.method)&&path==='login'&&(request.headers.get('Accept')||'').includes('text/html')){
    return new Response(null,{status:302,headers:{Location:accountPage(loginNext(url,request)),'Cache-Control':'no-store','Vary':'Accept','Referrer-Policy':'no-referrer'}});
@@ -67,8 +70,32 @@ export async function handleAccountRequest(request,path){
   if(request.method==='GET'&&path==='providers'){
    const value=await upstream('/auth/v1/settings');return reply({google:value.external?.google===true,email:value.external?.email===true,signup:value.disable_signup!==true});
   }
+  if(request.method==='GET'&&path==='google-connection'){
+   const {user,settings}=await googleContext(request,url.searchParams.has('expectedSubject')?url.searchParams.get('expectedSubject'):undefined);
+   const providers=googleProviders(user);
+   return reply({connected:providers.includes('google'),googleConfigured:settings.external?.google===true,providers});
+  }
   if(request.method==='GET'&&path==='callback'){
    let flow;try{flow=decode(cookieValue(request,COOKIE_FLOW));}catch{throw new AccountError(400,'invalid_callback');}
+   googleCallback=flow?.kind==='google-link';
+   if(googleCallback){
+    if(!Number.isFinite(flow.exp)||flow.exp<Date.now()||flow.exp>Date.now()+600000||flow.origin!==url.origin||typeof flow.verifier!=='string'||!/^[a-f0-9]{64}$/.test(flow.verifier)||typeof flow.state!=='string'||!/^[a-f0-9]{64}$/.test(flow.state)||flow.state!==url.searchParams.get('flow')||typeof flow.subject!=='string'||!flow.subject||flow.subject.length>128)throw new AccountError(400,'invalid_callback');
+    await googleActor(request,flow.subject);
+    if(url.searchParams.has('error')){
+     const code=url.searchParams.get('error_code')||url.searchParams.get('error');
+     throw new AccountError(400,code==='access_denied'?'google_link_cancelled':code==='identity_already_exists'?'google_identity_in_use':'google_link_failed');
+    }
+    const code=url.searchParams.get('code');
+    if(!code||code.length>4096)throw new AccountError(400,'invalid_callback');
+    const value=await upstream('/auth/v1/token?grant_type=pkce',{body:{auth_code:code,code_verifier:flow.verifier}});
+    const account=await readAccount(value.access_token);
+    if(!account||account.id!==flow.subject)throw new AccountError(409,'account_changed');
+    // Re-read the browser's original session. Never replace it with the OAuth
+    // result: a different Google identity must not switch the website account.
+    const current=await googleUser(request,flow.subject);
+    if(!googleProviders(current).includes('google'))throw new AccountError(409,'google_link_failed');
+    return new Response(null,{status:303,headers:{Location:'/pages/account.html?google=returned','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','Set-Cookie':cookie(COOKIE_FLOW,'',0)}});
+   }
    if(!flow||flow.exp<Date.now()||flow.exp>Date.now()+600000||typeof flow.verifier!=='string'||!/^[a-f0-9]{64}$/.test(flow.verifier)||flow.state!==url.searchParams.get('flow')||!url.searchParams.get('code'))throw new AccountError(400,'invalid_callback');
    const value=await upstream('/auth/v1/token?grant_type=pkce',{body:{auth_code:url.searchParams.get('code'),code_verifier:flow.verifier}});
    const account=await readAccount(value.access_token);
@@ -125,6 +152,16 @@ export async function handleAccountRequest(request,path){
    const target=new URL(AUTH_URL+'/auth/v1/authorize');target.search=new URLSearchParams({provider:'google',redirect_to:flowRedirect(request,value.flow),code_challenge:value.challenge,code_challenge_method:'s256',scopes:'openid email profile'}).toString();
    return reply({url:target.href},200,[cookie(COOKIE_FLOW,encode(value.flow),600)]);
   }
+  if(path==='google-link'){
+   if(data.expectedSubject===undefined)throw new AccountError(400,'invalid_expected_subject');
+   const {account,user,settings}=await googleContext(request,data.expectedSubject);
+   if(googleProviders(user).includes('google'))return reply({connected:true});
+   if(settings.external?.google!==true)throw new AccountError(409,'google_not_configured');
+   const value=await newFlow('google-link');
+   Object.assign(value.flow,{subject:account.id,origin:url.origin});
+   const target=await authorizeGoogleLink(request,{challenge:value.challenge,redirectTo:flowRedirect(request,value.flow)});
+   return reply({url:target},200,[cookie(COOKIE_FLOW,encode(value.flow),600)]);
+  }
   if(path==='signup'||path==='recover'){
    if(!email(data.email))throw new AccountError(400,'invalid_email');
    const value=await newFlow(path==='recover'?'recovery':'signup');
@@ -133,7 +170,8 @@ export async function handleAccountRequest(request,path){
     value.flow.next=safeNext(data.next);
     value.cookie=cookie(COOKIE_FLOW,encode(value.flow),600);
     if(!validPassword(data.password)||typeof data.username!=='string'||!/^[a-z0-9_.-]{3,64}$/.test(data.username)||typeof data.name!=='string'||!data.name.trim()||data.name.length>100)throw new AccountError(400,'invalid_signup');
-    Object.assign(body,{password:data.password,data:{app:'gerami',username:data.username,fullName:data.name.trim()}});
+    const enrollment=value.flow.next==='/intmed/'?intmedEnrollment(data):{};
+    Object.assign(body,{password:data.password,data:{app:'gerami',username:data.username,fullName:data.name.trim(),...enrollment}});
    }
    const result=await upstream('/auth/v1/'+(path==='signup'?'signup':'recover')+'?redirect_to='+encodeURIComponent(flowRedirect(request,value.flow)),{body});
    if(path==='signup'&&result.access_token)return await accepted(result);
@@ -149,7 +187,9 @@ export async function handleAccountRequest(request,path){
   if(formLogin)return formError(error,loginNext(url,request));
   const status=error instanceof AccountError?error.status:503;
   if(path==='callback'){
-   const headers=new Headers({'Location':'/pages/account.html?error='+(status===503?'account_unavailable':'invalid_callback'),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+   const linkErrors=['google_link_cancelled','google_identity_in_use','account_changed','sign_in_required','google_link_failed'];
+   const outcome=googleCallback?(linkErrors.includes(error.message)?error.message:status===503?'account_unavailable':'invalid_callback'):status===503?'account_unavailable':'invalid_callback';
+   const headers=new Headers({'Location':'/pages/account.html?'+(googleCallback?'google_error=':'error=')+outcome,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
    headers.append('Set-Cookie',cookie(COOKIE_FLOW,'',0));return new Response(null,{status:303,headers});
   }
   return reply({error:error instanceof AccountError?error.message:'account_unavailable'},path==='session'&&(status===400||status===401)?401:status,path==='callback'?[cookie(COOKIE_FLOW,'',0)]:[]);

@@ -1,7 +1,21 @@
 import {accountAPI,getSession,changed,signOut} from './account-client.mjs';
+import {initGoogleConnection} from './google-connection.mjs';
+import {initIntmedEnrollment} from './intmed-enrollment.mjs';
 const root=document.documentElement,status=document.querySelector('#account-status'),forms=document.querySelector('#account-forms'),profile=document.querySelector('#account-profile');
 let account=null,mode='login',busy=false,googleEnabled=false,sessionUnavailable=false;
 const googleButton=document.querySelector('#google-signin'),googleNote=document.querySelector('#google-note');
+const googleSettings=document.querySelector('#google-settings');
+let googleConnection=null,googleConnectionSubject=null;
+function renderGoogleConnection(){
+ if(!googleSettings.open||!account)return;
+ if(!googleConnection){
+  googleConnectionSubject=account.id;
+  googleConnection=initGoogleConnection(document.querySelector('#google-connection-settings'),{accountAPI,getAccount:()=>account,watchAccount:false});
+ }else if(googleConnectionSubject!==account.id){
+  googleConnectionSubject=account.id;void googleConnection.refresh();
+ }
+}
+googleSettings.addEventListener('toggle',renderGoogleConnection);
 const t=(fa,en)=>root.lang==='en'?en:fa;
 const rawNext=new URLSearchParams(location.search).get('next');
 const adminSections=/^#(?:dashboard|pages|auto-posts|github-token-connect)$/;
@@ -9,6 +23,7 @@ const nextDestination=rawNext==='/admin/'&&adminSections.test(location.hash)?raw
 const adminEntry=nextDestination==='/admin/'||(nextDestination?.startsWith('/admin/#')&&adminSections.test(nextDestination.slice('/admin/'.length)));
 const ventilatorEntry=['/ventilator/','/respiratory/ventilator/'].includes(nextDestination);
 const educationDestination=ventilatorEntry?'/respiratory/ventilator/':['/echo','/echo/'].includes(nextDestination)?'/echo/':['/intmed','/intmed/'].includes(nextDestination)?'/intmed/':null;
+if(educationDestination==='/intmed/')initIntmedEnrollment(document.querySelector('#intmed-signup-enrollment'));
 if(educationDestination){
  const badge=document.querySelector('#ventilator-identity');
  const image=badge.querySelector('img');
@@ -28,6 +43,8 @@ const errors={
  too_many_attempts:['تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.','Too many attempts. Please try again later.'],
  google_not_configured:['ورود گوگل هنوز فعال نشده است. از نام کاربری یا ایمیل و رمز استفاده کنید.','Google sign-in is not enabled yet. Use your username or email and password.'],
  invalid_signup:['نام کاربری باید ۳ تا ۶۴ حرف لاتین، عدد یا . _ - و رمز حداقل ۱۲ کاراکتر باشد.','Use a 3–64 character username (letters, digits, . _ -) and a password of at least 12 characters.'],
+ invalid_intmed_degree:['نقش آموزشی را انتخاب کنید؛ رزیدنت‌ها باید سال یک تا چهار را مشخص کنند.','Choose your learning role. Residents must select year 1–4.'],
+ invalid_intmed_specialty:['نام رشته معتبر را در ۲ تا ۱۲۰ نویسه وارد کنید؛ برای سایر الزامی است.','Enter a valid field of study using 2–120 characters. This is required for Other.'],
  weak_password:['یک رمز قوی با حداقل ۱۲ کاراکتر انتخاب کنید.','Choose a strong password with at least 12 characters.'],
  invalid_email:['ایمیل معتبر وارد کنید.','Enter a valid email address.'],
  invalid_callback:['لینک ورود منقضی یا نامعتبر است؛ دوباره وارد شوید.','The sign-in link expired or is invalid. Please sign in again.']
@@ -38,6 +55,8 @@ function setStatus(fa='',en=''){
 function message(error){const text=errors[error?.message]||errors.account_unavailable;setStatus(...text);status.dataset.kind='error';}
 function render(){
  forms.hidden=!!account;profile.hidden=!account;
+ if(!account&&googleConnection&&googleConnectionSubject!==null){googleConnectionSubject=null;void googleConnection.refresh();}
+ renderGoogleConnection();
  const guestTitle=document.querySelector('#guest-title');
  const titles={login:['ورود به حساب','Sign in'],signup:['ساخت حساب','Create account'],recover:['بازیابی رمز عبور','Reset password']};
  [guestTitle.dataset.fa,guestTitle.dataset.en]=titles[mode];
@@ -95,6 +114,7 @@ async function initialize(){
  try{
  account=await getSession();render();
  const params=new URLSearchParams(location.search);
+ if(account&&(params.has('google')||params.has('google_error'))){googleSettings.open=true;renderGoogleConnection();}
  if(params.has('logout')&&account)setStatus('برای خروج، دکمه خروج از حساب را بزنید.','Use Sign out to end your session.');
  if(params.has('reauth')&&account)setStatus('برای ادامه، از حساب خارج شوید و دوباره وارد شوید.','To continue, sign out and sign in again.');
  if(['invalid_callback','account_unavailable'].includes(params.get('error')))message({message:params.get('error')});

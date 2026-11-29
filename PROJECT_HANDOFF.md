@@ -4,6 +4,40 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Learning, educational profiles and Google settings · 2026-11-29
+
+The owner renamed the private IntMed Classroom display to «آموزش» / Learning and
+its previous education tab to «کتابخانه و کارگاه» / Library & workshop. Internal
+keys and attempt history stay stable. The source adds lazy private learning plans,
+exam-date/daily-budget calculation, explicit Calendar links/ICS, complete FA/EN
+new lesson overlays, compact generated topic symbols and consistent Vazirmatn
+clock/sync typography. The shared-language engine audits unknown strings; legacy
+clinical prose is preserved and must not be described as fully translated.
+
+Account settings now expose an initially collapsed bilingual Google identity-link
+panel. Live identity/status is checked only on expansion; CSRF, subject-bound
+HttpOnly PKCE state and callback validation prevent silently replacing another
+account. Identity linking does not grant Calendar write access. Google is still
+disabled until the owner saves a dedicated Web OAuth Client ID/secret in Supabase
+and manual linking is enabled; never request secrets in chat or alter the Ista
+client. Callback: https://upwbktvnybsjugdegjji.supabase.co/auth/v1/callback.
+
+Shared signup adds self-reported learning role/field only for next=/intmed/:
+Nurse, resident years1–4 and Other with a valid named field. Server validation
+passes only sanitized educational metadata; generic/Echo signup, account roles,
+IntMed approval and entitlements remain independent. New account-only modules are
+excluded from homepage modulepreload. Native IntMed educational validation has a
+separate guarded SQL upgrade and PostgreSQL regression.
+
+Focused source/model/browser tests, root Google/enrollment/shared-account tests
+and actual font/mobile checks pass locally. This root workspace has no .git and
+registry access is blocked; the full local check stops at the existing home
+snapshot Git-revision assertion, so no full local combined-build pass is claimed.
+The actual repository CI must run all PostgreSQL/browser/combined-build gates
+before merge. Preserve the concurrent AUS consent recovery pin from PR113.
+Deployment is not confirmed until a release receipt records the exact commit and
+Cloudflare deployment after public checks.
+
 ## AUS Google consent popup · 2026-11-29 UTC
 
 The AUS browser launches Google consent from a fresh blank popup that retains its origin on the signed-in app's single-use ticket POST. The canonical Worker still rejects missing or untrusted origins. The Chrome regression captures the real POST headers when the opener serves `no-referrer`. An expired or rejected grant requires the affected owner to consent again. The host release tag records the exact frontend and Worker verification.

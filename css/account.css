@@ -102,3 +102,5 @@
   .profile-data > div { grid-template-columns: 1fr; gap: 1px; justify-items: center; }
   .profile-data dd { justify-self: center; }
 }
+
+.account-page select{box-sizing:border-box;width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--white);color:var(--ink);font:inherit}
