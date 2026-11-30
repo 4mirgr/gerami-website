@@ -4,6 +4,18 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Compact inline lesson actions — 2026-11-30
+
+Lesson and personal-content buttons now use 44px minimum height, 18px symbols
+and an inline count beside the full single-line label. Existing raised surfaces,
+theme palettes, blue header controls and routes stay stable. Narrow layouts use
+fewer columns rather than clipping labels; rows continue to fill their container.
+The longer ventilator simulation action occupies a full row, including on phones.
+Browser checks cover populated three-digit counts, aligned centers, complete
+labels, compact height, bilingual layouts and the existing learning-state checks.
+Release evidence belongs in `release/intmed-compact-buttons-2026-11-30` after
+full source/host gates and live verification.
+
 ## Theme-aware IntMed buttons · 2026-11-30
 
 The owner requested lighter Day-mode buttons with readable text. Raised lesson
