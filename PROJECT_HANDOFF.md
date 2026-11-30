@@ -1,3 +1,14 @@
+## Private edema reference learning — 2026-11-30
+
+The mounted IntMed update adds three empty public topic entries for edema,
+nephrotic edema and ascites, plus a generic owner-scoped reference renderer.
+New clinical lessons, questions and the uploaded book figure stay in the confirmed
+owner's private study state; none enters the public build or source repository.
+Reference modules have no exam dates or Calendar exports and preserve the existing
+nephrology timetable. Shared-account boundaries and every other application pin
+remain unchanged. Verify exact source/root CI and Cloudflare before merging the
+private reference payload. Delivery receipt: `release/edema-reference-2026-11-30`.
+
 # Canonical project handoff / راهنمای ادامهٔ پروژه
 
 Updated 2026-11-30 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant source before editing. Final live release receipts are stored in annotated Git tags under `release/`; fetch tags and read the newest relevant tag message for the actual merge SHA, deployment ID and verification. A tag is created only after live checks succeed. This is current state; dated documents and old chat summaries are historical evidence, not authority over later owner decisions. Keep this file updated alongside each meaningful change, with actual tests and remote/deployment results. Never equate local edits, a commit, a push, CI, and live deployment.
@@ -26,11 +37,12 @@ exports credentials or returns session tokens. Provider acceptance is separate
 from inbox delivery. Secure email-change token pairing and old-address security
 warnings are preserved.
 
-The current built-in mail transport has a 2-email/hour cap. Initial provider
-inspection rejected the stored Resend key with HTTP401, so the new Auth email
-hook remains disabled until a valid private key and verified sender are available.
-Never enable it with an unverified sender or infer success from a saved secret.
-Activate the new recovery template only after the matching website deployment.
+The owner subsequently configured Resend custom SMTP with the requested sender
+name and a 30-email/hour limit. The branded confirmation/recovery subject and
+content settings were applied and read back after the matching website was live.
+The optional Send Email Hook remains disabled; custom SMTP is the active path.
+Credential authentication and actual inbox delivery are not established by a
+saved configuration. Operational receipt: `release/auth-smtp-templates-2026-11-30`.
 No real recipient email, password reset, educational approval or paid-plan change
 is part of technical verification. Final evidence and any remaining mail setup
 belong in `release/branded-accounts-recovery-2026-11-30`.
