@@ -10,6 +10,7 @@ Lesson and personal-content buttons now use 44px minimum height, 18px symbols
 and an inline count beside the full single-line label. Existing raised surfaces,
 theme palettes, blue header controls and routes stay stable. Narrow layouts use
 fewer columns rather than clipping labels; rows continue to fill their container.
+The longer ventilator simulation action occupies a full row, including on phones.
 Browser checks cover populated three-digit counts, aligned centers, complete
 labels, compact height, bilingual layouts and the existing learning-state checks.
 Release evidence belongs in `release/intmed-compact-buttons-2026-11-30` after
