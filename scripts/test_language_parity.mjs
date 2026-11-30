@@ -185,7 +185,20 @@ async function verifyContactMarks(page, path, language) {
   });
   const label = path + ' ' + language;
   assert.deepEqual(report.issues, [], label);
-  assert.ok(report.counts.linkedin >= 1, label + ' missing footer LinkedIn label');
+  if (path === '/pages/account.html') {
+    assert.equal(await page.locator('.site-header').isHidden(), true, label + ' guest header stays hidden');
+    assert.equal(await page.locator('.site-footer').isHidden(), true, label + ' guest footer stays hidden');
+    assert.equal(report.counts.linkedin, 0, label + ' standalone guest form has no visible footer label');
+    const nav = page.locator('.account-entry-links');
+    assert.equal(await nav.isVisible(), true, label + ' missing card navigation');
+    assert.equal(await nav.locator('a[href="/"]').innerText(), language === 'fa' ? 'صفحه اصلی' : 'Home');
+    assert.equal(await nav.locator('a[href="/pages/privacy.html"]').innerText(), language === 'fa' ? 'حریم خصوصی و اطلاعات حساب' : 'Privacy and account information');
+    assert.equal(await nav.getAttribute('aria-label'), language === 'fa' ? 'پیوندهای حساب' : 'Account links');
+    assert.equal(await page.locator('#account-card-language').isVisible(), true, label + ' missing card language control');
+    assert.equal(await page.locator('#account-card-theme').isVisible(), true, label + ' missing card theme control');
+  } else {
+    assert.ok(report.counts.linkedin >= 1, label + ' missing footer LinkedIn label');
+  }
   if (path === '/pages/about.html' || path === '/pages/contact.html') {
     assert.ok(report.counts.linkedin >= 2, label + ' missing profile or contact label');
     for (const link of await page.locator('a[data-destination=linkedin]:visible').all()) {
@@ -270,10 +283,11 @@ try {
       };
       const fa = await compare('fa');
       if (path === '/topics/pulmonology/') await verifyPulmonology(page);
-      await page.locator('[data-language-toggle]').click();
+      const languageToggle = page.locator(path === '/pages/account.html' ? '#account-card-language' : '[data-language-toggle]');
+      await languageToggle.click();
       await compare('en', fa);
       if (path === '/topics/pulmonology/') await verifyPulmonology(page);
-      await page.locator('[data-language-toggle]').click();
+      await languageToggle.click();
       await compare('fa', fa);
     }
     await verifyUpdatedContactText(page);
