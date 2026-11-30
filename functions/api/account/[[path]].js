@@ -107,6 +107,27 @@ export async function handleAccountRequest(request,path){
   if(request.headers.get('Origin')!==url.origin)return reply({error:'origin_rejected'},403);
   const formLogout=path==='logout'&&urlEncoded;
   const data=await input(request,formLogin||formLogout);
+  if(path==='recovery-confirm'){
+   // A recovery link is only consumed by this explicit same-origin JSON POST.
+   // Keep the action fixed: a supplied signup/invite token cannot select its type.
+   if(Object.keys(data).length!==1||typeof data.token_hash!=='string'||!/^(?:pkce_)?(?:[a-f0-9]{56}|[a-f0-9]{64})$/.test(data.token_hash))throw new AccountError(400,'invalid_recovery_link');
+   let current=null;
+   try{current=await accountFromRequest(request);}catch(error){if(!(error instanceof AccountError)||![400,401].includes(error.status))throw error;}
+   // An unverified refresh cookie may still belong to a different live
+   // account. Require the normal session refresh or explicit sign-out first.
+   if(!current&&cookieValue(request,COOKIE_REFRESH))throw new AccountError(409,'recovery_account_conflict');
+   let value;
+   try{value=await upstream('/auth/v1/verify',{body:{token_hash:data.token_hash,type:'recovery'}});}catch(error){
+    if(error instanceof AccountError&&[400,401,403].includes(error.status))throw new AccountError(400,'recovery_link_expired');
+    throw error;
+   }
+   const account=await readAccount(value.access_token);
+   if(!account)throw new AccountError(401,'recovery_link_expired');
+   // The live browser identity wins over a different recovered identity. No
+   // cookie is written on conflict; request a fresh link after signing out.
+   if(current&&current.id!==account.id)throw new AccountError(409,'recovery_account_conflict');
+   return reply({authenticated:true,account},200,[...sessionCookies(value),cookie(COOKIE_FLOW,'',0)]);
+  }
   if(path==='login'){
    const identity=typeof data.identity==='string'?data.identity.trim().toLowerCase():'';
    if(!identity||identity.length>254||typeof data.password!=='string'||!data.password||data.password.length>4096)throw new AccountError(400,'invalid_credentials');
@@ -170,7 +191,8 @@ export async function handleAccountRequest(request,path){
     value.flow.next=safeNext(data.next);
     value.cookie=cookie(COOKIE_FLOW,encode(value.flow),600);
     if(!validPassword(data.password)||typeof data.username!=='string'||!/^[a-z0-9_.-]{3,64}$/.test(data.username)||typeof data.name!=='string'||!data.name.trim()||data.name.length>100)throw new AccountError(400,'invalid_signup');
-    const enrollment=value.flow.next==='/intmed/'?intmedEnrollment(data):{};
+    if(data.passwordConfirm!==undefined&&data.passwordConfirm!==data.password)throw new AccountError(400,'password_mismatch');
+    const enrollment=value.flow.next==='/intmed/'||data.degree!==undefined?intmedEnrollment(data):{};
     Object.assign(body,{password:data.password,data:{app:'gerami',username:data.username,fullName:data.name.trim(),...enrollment}});
    }
    const result=await upstream('/auth/v1/'+(path==='signup'?'signup':'recover')+'?redirect_to='+encodeURIComponent(flowRedirect(request,value.flow)),{body});
@@ -192,6 +214,7 @@ export async function handleAccountRequest(request,path){
    const headers=new Headers({'Location':'/pages/account.html?'+(googleCallback?'google_error=':'error=')+outcome,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
    headers.append('Set-Cookie',cookie(COOKIE_FLOW,'',0));return new Response(null,{status:303,headers});
   }
+  if(path==='recover'&&status===429)return reply({error:'recovery_rate_limited'},429);
   return reply({error:error instanceof AccountError?error.message:'account_unavailable'},path==='session'&&(status===400||status===401)?401:status,path==='callback'?[cookie(COOKIE_FLOW,'',0)]:[]);
  }
 }

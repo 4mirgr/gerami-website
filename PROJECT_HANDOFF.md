@@ -4,6 +4,36 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Branded accounts and email recovery — 2026-11-30
+
+The owner requests a clear, opaque login/signup card matching the IntMed entry
+panel, with the existing logo, theme/language controls and full educational signup
+fields. Signup uses aligned responsive columns and never grants roles, approval
+or subscriptions from self-reported qualifications. Legacy API callers remain
+compatible. Authenticated account settings keep their surrounding navigation.
+
+Recovery supports a token hash held only in the URL fragment and then private
+module memory. An explicit first-party confirmation POST verifies the fixed
+recovery type before issuing HttpOnly cookies. GET/page preview does not consume
+the link. Different or unresolved current identities cannot be silently replaced;
+old PKCE signup/Google/recovery callbacks remain supported.
+
+Email subjects/templates and the optional signed Send Email Hook use the sender
+name «دکتر گرامی». The hook reuses the existing Resend secret within the server,
+checks Standard Webhooks HMAC/time bounds and uses provider idempotency. It never
+exports credentials or returns session tokens. Provider acceptance is separate
+from inbox delivery. Secure email-change token pairing and old-address security
+warnings are preserved.
+
+The current built-in mail transport has a 2-email/hour cap. Initial provider
+inspection rejected the stored Resend key with HTTP401, so the new Auth email
+hook remains disabled until a valid private key and verified sender are available.
+Never enable it with an unverified sender or infer success from a saved secret.
+Activate the new recovery template only after the matching website deployment.
+No real recipient email, password reset, educational approval or paid-plan change
+is part of technical verification. Final evidence and any remaining mail setup
+belong in `release/branded-accounts-recovery-2026-11-30`.
+
 ## Compact inline lesson actions — 2026-11-30
 
 Lesson and personal-content buttons now use 44px minimum height, 18px symbols

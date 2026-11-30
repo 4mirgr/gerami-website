@@ -26,12 +26,17 @@ try{
  assert.equal(result.status,200);assert.deepEqual(sent.at(-1).data,{app:'gerami',username:'learner',fullName:'Learner',degree:'پرستار',specialty:'پرستاری'});
  for(const year of ['۱','۲','۳','۴']){result=await signup({next:'/intmed',degree:'رزیدنت سال '+year});assert.equal(result.status,200);assert.equal(sent.at(-1).data.degree,'رزیدنت سال '+year);}
  for(const next of [undefined,'/','/echo/','/respiratory/ventilator/','https://evil.test/intmed/']){
-  result=await signup({next,degree:{forged:'admin'},specialty:{bad:true},role:'admin',app:'intmed'});
-  assert.equal(result.status,200,'Generic/Echo signup must remain independent of education fields');
+  result=await signup({next,specialty:{bad:true},role:'admin',app:'intmed'});
+  assert.equal(result.status,200,'Legacy generic/Echo API signup without degree remains supported');
   assert.deepEqual(sent.at(-1).data,{app:'gerami',username:'learner',fullName:'Learner'});
  }
+ result=await signup({degree:'پرستار',specialty:'پرستاری',province:'تهران',idNumber:'۱۲ ۳۴',phone:'+۹۸ (۹۱۲) ۳۴۵-۶۷۸۹',passwordConfirm:base.password,role:'admin',approved:true});
+ assert.equal(result.status,200);assert.deepEqual(sent.at(-1).data,{app:'gerami',username:'learner',fullName:'Learner',degree:'پرستار',specialty:'پرستاری',province:'تهران',idNumber:'1234',phone:'+989123456789'});
+ for(const details of [{degree:'admin'},{degree:'پرستار',province:'<script>'},{degree:'پرستار',province:'x'},{degree:'پرستار',idNumber:'not-numeric'},{degree:'پرستار',phone:'123'},{degree:'پرستار',phone:'1'.repeat(25)},{degree:'پرستار',phone:{bad:true}},{passwordConfirm:'different-password'}]){
+  const before=sent.length;result=await signup(details);assert.equal(result.status,400);assert.equal(sent.length,before,'Invalid rich profile fields fail before signup');
+ }
  const count=sent.length;result=await signup({next:'/intmed/',degree:'پرستار'},'https://attacker.test');assert.equal(result.status,403);assert.equal(sent.length,count);
- console.log('PASS root IntMed enrollment: nurse and R1–4, Other named field, Unicode/control validation, conditional metadata, no role/approval injection, preserved generic/Echo signup and CSRF.');
+ console.log('PASS rich registration: nurse and R1–4, Other named field, bounded optional province/ID/phone, digit normalization, password confirmation, allowlisted metadata, no role/approval injection, legacy generic signup and CSRF.');
 }finally{globalThis.fetch=realFetch;}
 
 if(process.argv.includes('--browser')){
@@ -61,19 +66,19 @@ if(process.argv.includes('--browser')){
   await specialty.fill('Other');assert.equal(await specialty.evaluate(node=>node.checkValidity()),false);
   await specialty.fill('بهداشت حرفه‌ای');assert.equal(await specialty.evaluate(node=>node.checkValidity()),true);
   await page.evaluate(()=>document.documentElement.lang='en');
-  await page.waitForFunction(()=>document.querySelector('#intmed-signup-enrollment legend')?.textContent==='IntMed learning pathway');
+  await page.waitForFunction(()=>document.querySelector('#intmed-signup-enrollment legend')?.textContent==='Education and professional details');
   assert(!/[\u0600-\u06ff]/.test((await host.innerText()).replace('بهداشت حرفه‌ای','')),'English labels/options/help must not contain Persian');
   assert.equal(await degree.inputValue(),'سایر','Language changes must preserve canonical metadata');
   await degree.selectOption('رزیدنت سال ۴');assert.equal(await specialty.evaluate(node=>node.required),false);await specialty.fill('');
-  await page.locator('[data-account-form=signup] [name=name]').fill('Learning user');await page.locator('[data-account-form=signup] [name=email]').fill('learner@example.test');await page.locator('[data-account-form=signup] [name=username]').fill('learner');await page.locator('[data-account-form=signup] [name=password]').fill('synthetic-password');
+  await page.locator('[data-account-form=signup] [name=name]').fill('Learning user');await page.locator('[data-account-form=signup] [name=email]').fill('learner@example.test');await page.locator('[data-account-form=signup] [name=username]').fill('learner');await page.locator('[data-account-form=signup] [name=password]').fill('synthetic-password');await page.locator('[data-account-form=signup] [name=passwordConfirm]').fill('synthetic-password');
   await page.locator('[data-account-form=signup] button[type=submit]').click();
   await page.waitForFunction(()=>document.querySelector('#account-status')?.textContent.includes('Check your email'));
   assert.equal(submitted.length,1);assert.equal(submitted[0].next,'/intmed/');assert.equal(submitted[0].degree,'رزیدنت سال ۴');assert.equal(submitted[0].specialty,'');
   for(const suffix of ['', '?next=%2Fecho%2F']){
    await page.goto('https://intmed-enrollment.test/pages/account.html'+suffix);await page.locator('[data-account-mode=signup]').click();
-   assert.equal(await page.locator('#intmed-signup-enrollment').isHidden(),true);assert.equal(await page.locator('[data-account-form=signup] [name=degree]').count(),0,'Generic/Echo signup adds no learning fields');
+   assert.equal(await page.locator('#intmed-signup-enrollment').isVisible(),true);assert.equal(await page.locator('[data-account-form=signup] [name=degree]').count(),1,'Every signup offers rich registration without choosing an app role');
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS enrollment browser: actual shared signup, conditional IntMed fields, Other required, canonical resident year, EN labels/help, no passive privilege and generic/Echo compatibility.');
+  console.log('PASS enrollment browser: rich shared signup fields, Other required, canonical resident year, EN labels/help, no passive privilege and generic/Echo compatibility.');
  }finally{await browser.close();}
 }

@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="../css/customizer.css"><script type="module" src="../js/site-customizer.mjs"></script>
 <script type="module" src="/js/account.js"></script>
 <style id="site-settings">:root{--site-font:Vazirmatn,Tahoma,sans-serif;--site-font-size:16px;--site-line-height:1.9;--heading-weight:700;--radius:28px;--site-width:1200px;}:root:not([data-theme=dark]){--paper:#eeeae4;--white:#ffffff;--ink:#21212b;--muted:#30303b;--wash:#eceaf0;--line:#c9c6cf;--teal:#454b65;--button:#30323f;--buttonText:#ffffff;--glass-art:url("/assets/glass/golden-gate-day.webp");--site-background:none;}:root[data-theme=dark]{--paper:#161620;--white:#343442;--ink:#f4f4fa;--muted:#cdccd9;--wash:#30303f;--line:#626272;--teal:#d7d8ef;--button:#ededf5;--buttonText:#20202c;--glass-art:url("/assets/glass/golden-gate-night.webp");--site-background:none;}</style><link rel="stylesheet" href="/css/account.css"><script type="module" src="/js/account-page.mjs"></script></head>
-<body data-page="account">
+<body data-page="account" data-account-state="guest">
   <a href="#main" class="skip-link" ><span data-fa="رفتن به محتوای اصلی" data-en="Skip to content">رفتن به محتوای اصلی</span></a>
   <header class="site-header">
     <div class="container header-inner">
@@ -38,13 +38,15 @@
       </div>
     </div>
   </header>
-    <main id="main" class="account-page" tabindex="-1"><div class="account-shell"><section class="account-card glass-surface">
+    <main id="main" class="account-page" tabindex="-1"><div class="account-shell"><section class="account-card">
     <header class="account-heading">
+      <div class="account-card-top"><span id="account-wordmark" lang="en" dir="ltr">Dr. Gerami</span><div class="account-card-controls"><button id="account-card-theme" type="button" aria-label="تغییر حالت روز و شب">☾</button><button id="account-card-language" type="button" aria-label="Switch to English">English</button></div></div>
+      <div id="ventilator-identity"><img src="/assets/identity/logo-day.webp" width="104" height="104" data-icon="/assets/optimized/ventilator-emblem.1207dbb932c94b0d.webp" alt=""><strong lang="en" dir="ltr">Dr. Gerami</strong></div>
       <p class="account-kicker" data-fa="حساب کاربری" data-en="Your account">حساب کاربری</p>
       <h1><span id="guest-title" data-fa="ورود به حساب" data-en="Sign in">ورود به حساب</span><bdi id="profile-name" hidden></bdi></h1>
       <p class="account-intro" data-fa="با حساب مشترک سایت و IntMed وارد شوید." data-en="Sign in with your shared website and IntMed account.">با حساب مشترک سایت و IntMed وارد شوید.</p>
       <span id="profile-role" hidden></span>
-      <div id="ventilator-identity" hidden><img width="80" height="80" data-icon="/assets/optimized/ventilator-emblem.1207dbb932c94b0d.webp" alt=""><strong lang="en" dir="ltr">Ventilator</strong></div>
+
     </header>
     <div class="account-body">
     <div id="account-forms">
@@ -64,6 +66,7 @@
         <label><span data-fa="ایمیل" data-en="Email">ایمیل</span><input name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" required></label>
         <label><span data-fa="نام کاربری دلخواه" data-en="Choose a username">نام کاربری دلخواه</span><input name="username" autocomplete="username" dir="ltr" minlength="3" maxlength="64" pattern="[a-z0-9_.\-]{3,64}" required><small data-fa="حروف کوچک لاتین، عدد، نقطه، خط تیره و زیرخط" data-en="Lowercase letters, digits, dot, dash and underscore">حروف کوچک لاتین، عدد، نقطه، خط تیره و زیرخط</small></label>
         <label><span data-fa="رمز دلخواه؛ حداقل ۱۲ کاراکتر" data-en="Choose a password; at least 12 characters">رمز دلخواه؛ حداقل ۱۲ کاراکتر</span><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+        <label><span data-fa="تکرار رمز عبور" data-en="Confirm password">تکرار رمز عبور</span><input name="passwordConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
         <fieldset id="intmed-signup-enrollment" hidden disabled></fieldset>
         <button class="button" type="submit" data-fa="ساخت حساب و تأیید ایمیل" data-en="Create account and confirm email">ساخت حساب و تأیید ایمیل</button>
       </form>
@@ -71,7 +74,7 @@
         <label><span data-fa="ایمیل حساب" data-en="Account email">ایمیل حساب</span><input name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" required></label>
         <button class="button" type="submit" data-fa="ارسال لینک بازیابی" data-en="Send reset link">ارسال لینک بازیابی</button>
       </form>
-      <p class="account-small account-privacy"><a href="/pages/privacy.html" data-fa="حریم خصوصی و اطلاعات حساب" data-en="Privacy and account information">حریم خصوصی و اطلاعات حساب</a></p>
+
     </div>
     <div id="account-profile" hidden>
       <dl class="profile-data">
@@ -87,6 +90,7 @@
       <details id="password-settings"><summary data-fa="تعیین یا تغییر رمز عبور" data-en="Set or change password">تعیین یا تغییر رمز عبور</summary><form method="post" action="/api/account/password" id="password-form"><label><span data-fa="رمز جدید؛ حداقل ۱۲ کاراکتر" data-en="New password; at least 12 characters">رمز جدید؛ حداقل ۱۲ کاراکتر</span><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><button class="button" type="submit" data-fa="ذخیره رمز" data-en="Save password">ذخیره رمز</button></form></details>
       <button class="button button-secondary" type="button" id="account-logout" data-fa="خروج از حساب" data-en="Sign out">خروج از حساب</button>
     </div>
+    <nav class="account-entry-links" aria-label="پیوندهای حساب" data-label-fa="پیوندهای حساب" data-label-en="Account links"><a href="/" data-fa="صفحه اصلی" data-en="Home">صفحه اصلی</a><a id="account-return" hidden></a><a href="/pages/privacy.html" data-fa="حریم خصوصی و اطلاعات حساب" data-en="Privacy and account information">حریم خصوصی و اطلاعات حساب</a></nav>
     <p id="account-status" class="account-status" role="status" aria-live="polite"></p><button hidden class="account-quiet" id="account-retry" type="button" data-fa="بررسی دوباره اتصال" data-en="Check connection again">بررسی دوباره اتصال</button>
     <noscript><p>می‌توانید با نام کاربری یا ایمیل و رمز عبور وارد شوید. برای ساخت حساب یا بازیابی رمز، جاوااسکریپت را فعال کنید. / Sign in with your username or email and password. Enable JavaScript to create an account or reset your password.</p></noscript>
     </div>
