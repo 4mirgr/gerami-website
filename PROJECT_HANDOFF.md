@@ -4,6 +4,19 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Raised full-width lesson actions · 2026-11-30
+
+Topic lesson/flashcard/MCQ/KF-PMP/image/table buttons use the raised blue
+command-deck surfaces and readable Vazirmatn labels. Flexible equal-width rows
+fill the topic container: six columns on desktop, three on tablets, two on
+phones, with a partial final row growing to fill its width. Personal highlights
+and notes use matching half-row buttons. Full labels wrap instead of truncating;
+count badges remain separate from the text. Existing icons, routes, active
+panels, saved practice and the restored heart/tag/mastery controls stay stable.
+The preceding Tehran calendar and waiting-panel work must be preserved. Final
+source/host CI and production evidence belong in
+`release/intmed-lesson-buttons-2026-11-30` after successful verification.
+
 ## Tehran calendar and aligned study settings · 2026-11-29
 
 The Classroom and Dashboard now use the same Jalali date picker and 24-hour
