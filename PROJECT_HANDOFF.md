@@ -6,10 +6,11 @@ Use plain Persian ه in site copy, including words like «درباره من» an
 
 ## Theme-aware IntMed buttons · 2026-11-30
 
-The owner requested lighter Day-mode buttons with readable text. Raised lesson,
-personal-content and header controls now use a shared theme palette: pale blue
+The owner requested lighter Day-mode buttons with readable text. Raised lesson
+and personal-content controls now use a shared theme palette: pale blue
 with dark text in Day, deep blue with light text in Night, and cream/amber in
-Night Shift. Hover, selected and count-badge colors adapt as well. The raised
+Night Shift. Blue-header controls retain their previous blue colors. Hover,
+selected and count-badge colors adapt as well. The raised
 shape, full-width arrangement, compact navigation icons, labels and routes stay
 stable. Full source/host gates and live verification precede release; final
 evidence belongs in `release/intmed-button-themes-2026-11-30`.
