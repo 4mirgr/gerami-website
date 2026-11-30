@@ -4,6 +4,16 @@ Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
 
+## Theme-aware IntMed buttons · 2026-11-30
+
+The owner requested lighter Day-mode buttons with readable text. Raised lesson,
+personal-content and header controls now use a shared theme palette: pale blue
+with dark text in Day, deep blue with light text in Night, and cream/amber in
+Night Shift. Hover, selected and count-badge colors adapt as well. The raised
+shape, full-width arrangement, compact navigation icons, labels and routes stay
+stable. Full source/host gates and live verification precede release; final
+evidence belongs in `release/intmed-button-themes-2026-11-30`.
+
 ## Raised full-width lesson actions · 2026-11-30
 
 Topic lesson/flashcard/MCQ/KF-PMP/image/table buttons use the raised blue
