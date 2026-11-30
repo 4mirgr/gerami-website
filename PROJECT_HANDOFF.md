@@ -13,6 +13,9 @@ phones, with a partial final row growing to fill its width. Personal highlights
 and notes use matching half-row buttons. Full labels wrap instead of truncating;
 count badges remain separate from the text. Existing icons, routes, active
 panels, saved practice and the restored heart/tag/mastery controls stay stable.
+The three requested lower navigation tabs have matching compact 18px SVG icons:
+books for Library/workshop, an image and path for Images/algorithms, and panels
+for Dashboard. Existing tab labels, accessible names and order are preserved.
 The preceding Tehran calendar and waiting-panel work must be preserved. Final
 source/host CI and production evidence belong in
 `release/intmed-lesson-buttons-2026-11-30` after successful verification.
