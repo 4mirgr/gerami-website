@@ -220,6 +220,8 @@ Cloudflare deployment after public checks.
 
 Later the same day, the Arash mail inbox was limited to prepared tailored letters with current evidence. The separate General enquiries view appears after the five-day intake window and a completed research attempt. A verified employer contact and an explicit, reviewed two-PDF package are required for outreach. Research refresh prioritizes usable due evidence with a reserved turn for the oldest due items. Production evidence is recorded in the corresponding release tag.
 
+AUS now reports exact Gmail delivery receipts and excludes fully reserved items and application acknowledgements from new outreach. The All leads view retains those items and exposes the specific reason when review cannot proceed. Research may reuse fresh named-clinic evidence from the owner's bank after a blocked job-board read or an incomplete employer reading. Existing recipient, scope, restrictions and explicit approval checks apply.
+
 The AUS connector acknowledges successful bodyless PostgREST writes for preferences, drafts and defaults. The correspondent can save a default-template preference and review each send individually. Application preparation has a bounded timeout and keeps the selected CV and evidence for a fresh retry. The status panel retains the last same-owner connection summary when a status request temporarily fails. The release tag records deployment and verification.
 
 ## AUS Google consent popup · 2026-11-29 UTC
