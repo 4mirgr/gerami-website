@@ -4,6 +4,19 @@ let pending,queue=Promise.resolve();
 // server returns the verified session or confirms the password change.
 // Recovery can also check an existing account before verifying the link.
 const twoStageRequests=new Set(['login','refresh','signup','password','google-connection','google-link']);
+async function signalVentilatorWorker(message){
+ try{
+  const registration=await globalThis.navigator?.serviceWorker?.getRegistration('/respiratory/ventilator/');
+  const worker=registration?.active;if(!worker)return;
+  await new Promise(resolve=>{
+   const channel=new MessageChannel(),timer=setTimeout(resolve,800);
+   channel.port1.onmessage=()=>{clearTimeout(timer);channel.port1.close();resolve();};
+   worker.postMessage(message,[channel.port2]);
+  });
+ }catch{} // Online account actions must not depend on an optional installed app.
+}
+export const syncOfflineEducation=account=>account?.id?signalVentilatorWorker({type:'SYNC_SUBJECT',subject:account.id}):Promise.resolve();
+export const clearOfflineEducation=()=>signalVentilatorWorker({type:'CLEAR_LEASE'});
 async function transport(path,body){
  const response=await fetch('/api/account/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(path==='recovery-confirm'?42000:twoStageRequests.has(path.split('?')[0])?30000:16000)});
  const data=await response.json();
@@ -24,13 +37,16 @@ export function getSession(){
   if(!value||value.canRefresh){
    try{value=await accountAPI('refresh',{});}catch(error){if(error.status===400||error.status===401)return null;throw error;}
   }
-  return value.authenticated===true?value.account:null;
+  const account=value.authenticated===true?value.account:null;
+  if(account?.id)await syncOfflineEducation(account);
+  return account;
  })().finally(()=>{pending=undefined;});
  return pending;
 }
 export const changed=account=>dispatchEvent(new CustomEvent('account:changed',{detail:account}));
 export async function signOut(){
  await accountAPI('logout',{});
+ await clearOfflineEducation();
  try{localStorage.removeItem('decap-cms-user');}catch{}
  changed(null);
 }

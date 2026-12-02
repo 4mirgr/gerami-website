@@ -1,4 +1,4 @@
-import {accountAPI,getSession,changed,signOut} from './account-client.mjs';
+import {accountAPI,getSession,changed,signOut,syncOfflineEducation} from './account-client.mjs';
 import {initGoogleConnection} from './google-connection.mjs';
 import {initIntmedEnrollment} from './intmed-enrollment.mjs';
 // Capture the credential into module-private memory, then remove it before
@@ -153,7 +153,7 @@ for(const form of document.querySelectorAll('form[data-account-form]'))form.addE
  event.preventDefault();action(async()=>{
   const data=Object.fromEntries(new FormData(form)),result=await accountAPI(form.dataset.accountForm,form.dataset.accountForm==='signup'&&educationDestination?{...data,next:educationDestination}:data);
   form.querySelectorAll('input[type=password]').forEach(el=>el.value='');
-  if(result.authenticated){account=result.account;changed(account);setStatus();render();
+  if(result.authenticated){account=result.account;await syncOfflineEducation(account);changed(account);setStatus();render();
    const next=nextDestination;if(/^\/clinic\/(?:portal\/)?$/.test(next||''))location.assign(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/');else if(educationDestination)location.assign(educationDestination);else if((account.role==='admin'&&adminEntry)||/^\/dash\/(?:portal\/)?$/.test(next||'')||/^\/articles\/(?:[a-z0-9-]+\/){1,3}#discussion$/.test(next||''))location.assign(next);else location.assign('/');
   }else{if(form.dataset.accountForm==='recover')setStatus('اگر این ایمیل حساب داشته باشد، لینک بازیابی ارسال می‌شود. ایمیل و پوشه اسپم را بررسی کنید؛ لینک را باز کنید و بازیابی را تایید کنید.','If an account uses this email, a reset link will be sent. Check your email and spam folder, open the link and confirm the reset.');else setStatus('ایمیل و پوشه اسپم را بررسی کنید. لینک تأیید را در همین مرورگر و ظرف ۱۰ دقیقه باز کنید؛ سپس وارد شوید.','Check your email and spam folder. Open the confirmation link in this browser within 10 minutes, then sign in.');status.dataset.kind='success';}
  });
