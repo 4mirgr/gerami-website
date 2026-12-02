@@ -1,3 +1,7 @@
+## Echo clinical display and browser compatibility · 2026-12-02
+
+Echo displays a real A4C recording on entry, with four licensed studies, optional aligned-view reference stills and an interactive acquisition model. The adapter verifies the reviewed WebM/MP4/poster pairs and two local static Vazirmatn fonts. Local Chromium 90 testing exercised the common account page and mounted app with synthetic credentials. Account request deadlines now also work on browsers lacking the native timeout method. The signed-in mount browser gate covers cine decoding, ranges, fonts, model controls and logout. The production receipt belongs in `release/echo-clinical-display-2026-12-02` after live verification.
+
 ## Private edema reference learning — 2026-11-30
 
 The mounted IntMed update adds three empty public topic entries for edema,

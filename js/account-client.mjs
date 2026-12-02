@@ -5,10 +5,23 @@ let pending,queue=Promise.resolve();
 // Recovery can also check an existing account before verifying the link.
 const twoStageRequests=new Set(['login','refresh','signup','password','google-connection','google-link']);
 async function transport(path,body){
- const response=await fetch('/api/account/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(path==='recovery-confirm'?42000:twoStageRequests.has(path.split('?')[0])?30000:16000)});
- const data=await response.json();
- if(!response.ok){const error=new Error(data.error||'account_unavailable');error.status=response.status;throw error;}
- return data;
+ const timeoutMs=path==='recovery-confirm'?42000:twoStageRequests.has(path.split('?')[0])?30000:16000;
+ const controller=typeof AbortSignal.timeout==='function'?null:new AbortController();
+ const timeout=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
+ const signal=controller?controller.signal:AbortSignal.timeout(timeoutMs);
+ try{
+  const response=await fetch('/api/account/'+path,{
+   method:body===undefined?'GET':'POST',
+   credentials:'same-origin',
+   cache:'no-store',
+   headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},
+   ...(body===undefined?{}:{body:JSON.stringify(body)}),
+   signal
+  });
+  const data=await response.json();
+  if(!response.ok){const error=new Error(data.error||'account_unavailable');error.status=response.status;throw error;}
+  return data;
+ }finally{if(timeout!==null)clearTimeout(timeout);}
 }
 export function accountAPI(path,body){
  // Provider settings are public and never read or update the session cookies.

@@ -26,17 +26,31 @@ class EchoFrontendAdapterTests(unittest.TestCase):
         media.mkdir(parents=True)
         records = []
         for name in ('a4c-normal.webm', 'plax-normal.webm', 'psax-papillary-normal.webm',
-                     'plax-color-mr.webm', 'a4c-real.gif', 'plax-color-mr.gif'):
+                     'plax-color-mr.webm', 'a4c-real.gif', 'plax-color-mr.gif',
+                     'a4c-normal.mp4', 'plax-normal.mp4', 'psax-papillary-normal.mp4',
+                     'plax-color-mr.mp4', 'a4c-normal.jpg', 'plax-normal.jpg',
+                     'psax-papillary-normal.jpg', 'plax-color-mr.jpg'):
             payload = ('media fixture ' + name).encode()
             (media / name).write_bytes(payload)
             records.append({'path': 'research/media/' + name, 'bytes': len(payload),
                             'sha256': hashlib.sha256(payload).hexdigest(), 'license': 'CC-BY-SA-3.0'})
+            if name.endswith('.webm'):
+                stem = 'research/media/' + name.rsplit('.', 1)[0]
+                records[-1].update(fallback_path=stem + '.mp4', poster_path=stem + '.jpg')
+            if name.endswith(('.mp4', '.jpg')):
+                records[-1]['derived_from'] = 'research/media/' + name.rsplit('.', 1)[0] + '.webm'
+                if name.endswith('.mp4'):
+                    records[-1].update(media_kind='cine', format='video/mp4', codec='h264',
+                                       profile='Constrained Baseline', level=31, pixel_format='yuv420p')
+                else:
+                    records[-1].update(media_kind='poster', format='image/jpeg', frame_index=0,
+                                       source_timestamp_seconds=0)
         (media / 'manifest.json').write_text(json.dumps({'schema_version': 2, 'assets': records}))
         for name in ('ATTRIBUTION.md', 'README.md'):
             (media / name).write_text('CC BY-SA 3.0 fixture')
         fonts = self.source / 'research/fonts'
         fonts.mkdir()
-        for name in ('Vazirmatn.woff2', 'OFL.txt', 'README.md'):
+        for name in ('Vazirmatn.woff2', 'Vazirmatn-Regular.woff', 'Vazirmatn-Bold.woff', 'OFL.txt', 'README.md'):
             (fonts / name).write_text('font fixture')
         (self.source / 'public').mkdir()
         (self.source / 'public/media').symlink_to('../research/media', target_is_directory=True)
@@ -52,8 +66,8 @@ class EchoFrontendAdapterTests(unittest.TestCase):
         shutil.copytree(self.source / 'research/fonts', dist / 'fonts')
         (dist / 'assets').mkdir()
         (dist / 'assets/index-abcdefgh.js').write_text('console.log("fixture")')
-        (dist / 'assets/index-abcdefgh.css').write_text('@font-face{src:url(/echo/fonts/Vazirmatn.woff2)}')
-        (dist / 'index.html').write_text('<div id="root"></div><script type="module" src="/echo/assets/index-abcdefgh.js"></script><link rel="stylesheet" href="/echo/assets/index-abcdefgh.css">')
+        (dist / 'assets/index-abcdefgh.css').write_text('@font-face{src:url(/echo/fonts/Vazirmatn-Regular.woff)}@font-face{src:url(/echo/fonts/Vazirmatn-Bold.woff)}@font-face{src:url(/echo/fonts/Vazirmatn.woff2)}')
+        (dist / 'index.html').write_text('<style>@font-face{font-family:EchoFallback;src:url(/echo/fonts/Vazirmatn-Regular.woff)}</style><div id="root"></div><section id="compatibility-fallback"><video poster="/echo/media/a4c-normal.jpg"><source src="/echo/media/a4c-normal.mp4" type="video/mp4"><source src="/echo/media/a4c-normal.webm" type="video/webm"></video><img src="/echo/media/a4c-normal.jpg" loading="lazy"><a href="/echo/media/a4c-normal.mp4">Open cine</a><a href="https://commons.wikimedia.org/wiki/File:A4C_normal.webm">Original source</a></section><script type="module" src="/echo/assets/index-abcdefgh.js"></script><link rel="stylesheet" href="/echo/assets/index-abcdefgh.css">')
         return dist
 
     def test_only_reviewed_inputs_enter_build_copy(self):
@@ -94,7 +108,82 @@ class EchoFrontendAdapterTests(unittest.TestCase):
         dist = self.output_fixture()
         report = validate_dist(dist, self.source)
         self.assertGreater(report['bytes'], 0)
-        self.assertEqual(report['files'], 15)
+        for relative in ('media/a4c-normal.mp4', 'media/plax-normal.jpg',
+                         'fonts/Vazirmatn-Regular.woff', 'fonts/Vazirmatn-Bold.woff'):
+            self.assertEqual((dist / relative).read_bytes(), (self.source / 'research' / relative).read_bytes())
+
+    def test_derivative_parent_must_be_the_corresponding_original_cine(self):
+        manifest_path = self.source / 'research/media/manifest.json'
+        manifest = json.loads(manifest_path.read_text())
+        next(asset for asset in manifest['assets'] if asset['path'].endswith('a4c-normal.mp4'))['derived_from'] = 'research/media/plax-color-mr.webm'
+        manifest_path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, 'derivative parent'):
+            prepare_source(self.source, self.work)
+
+    def test_reference_variant_links_cannot_change_the_selected_clinical_cine(self):
+        manifest_path = self.source / 'research/media/manifest.json'
+        original = manifest_path.read_text()
+        for field, value in (('fallback_path', 'research/media/plax-color-mr.mp4'),
+                             ('poster_path', 'research/media/plax-color-mr.jpg')):
+            with self.subTest(field=field):
+                manifest = json.loads(original)
+                next(asset for asset in manifest['assets'] if asset['path'].endswith('a4c-normal.webm'))[field] = value
+                manifest_path.write_text(json.dumps(manifest))
+                with self.assertRaisesRegex(ValueError, 'variant links'):
+                    prepare_source(self.source, self.root / field)
+        manifest_path.write_text(original)
+
+    def test_duplicate_manifest_record_cannot_masquerade_as_reviewed_collection(self):
+        manifest_path = self.source / 'research/media/manifest.json'
+        manifest = json.loads(manifest_path.read_text())
+        manifest['assets'].append(manifest['assets'][0].copy())
+        manifest_path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, 'manifest differs'):
+            prepare_source(self.source, self.work)
+
+    def test_derivatives_cannot_claim_an_unreviewed_codec_or_poster_role(self):
+        manifest_path = self.source / 'research/media/manifest.json'
+        original = manifest_path.read_text()
+        for filename, field, value in (('a4c-normal.mp4', 'codec', 'hevc'),
+                                       ('a4c-normal.mp4', 'pixel_format', 'yuv444p'),
+                                       ('a4c-normal.jpg', 'media_kind', 'cine'),
+                                       ('a4c-normal.jpg', 'frame_index', 5)):
+            with self.subTest(filename=filename, field=field):
+                manifest = json.loads(original)
+                next(asset for asset in manifest['assets'] if asset['path'].endswith(filename))[field] = value
+                manifest_path.write_text(json.dumps(manifest))
+                with self.assertRaisesRegex(ValueError, 'derivative format'):
+                    prepare_source(self.source, self.root / (filename + field))
+        manifest_path.write_text(original)
+
+    def test_reviewed_derivative_and_font_bytes_cannot_change(self):
+        dist = self.output_fixture()
+        for relative in ('media/a4c-normal.mp4', 'media/a4c-normal.jpg', 'fonts/Vazirmatn-Bold.woff'):
+            with self.subTest(relative=relative):
+                published = dist / relative
+                original = published.read_bytes()
+                published.write_bytes(b'tampered derivative or font')
+                with self.assertRaisesRegex(ValueError, 'changed reviewed'):
+                    validate_dist(dist, self.source)
+                published.write_bytes(original)
+
+    def test_unreviewed_mp4_poster_and_font_names_are_rejected(self):
+        dist = self.output_fixture()
+        for relative in ('media/unreviewed.mp4', 'media/unreviewed.jpg', 'fonts/Unreviewed.woff'):
+            with self.subTest(relative=relative):
+                extra = dist / relative
+                extra.write_bytes(b'not reviewed')
+                with self.assertRaisesRegex(ValueError, 'Unreviewed Echo output'):
+                    validate_dist(dist, self.source)
+                extra.unlink()
+
+    def test_artifact_verification_also_checks_source_manifest_integrity(self):
+        dist = self.output_fixture()
+        relative = 'media/a4c-normal.mp4'
+        (self.source / 'research' / relative).write_bytes(b'tampered source')
+        (dist / relative).write_bytes(b'tampered source')
+        with self.assertRaisesRegex(ValueError, 'media integrity'):
+            validate_dist(dist, self.source)
 
     def test_source_and_secret_files_cannot_be_published(self):
         dist = self.output_fixture()
@@ -124,6 +213,27 @@ class EchoFrontendAdapterTests(unittest.TestCase):
         dist = self.output_fixture()
         (dist / 'index.html').write_text('<div id="root"></div><script type="module" src="/assets/index-abcdefgh.js"></script>')
         with self.assertRaisesRegex(ValueError, 'escapes /echo/'):
+            validate_dist(dist, self.source)
+
+    def test_basic_viewer_media_and_fonts_cannot_escape_echo_mount(self):
+        dist = self.output_fixture()
+        original = (dist / 'index.html').read_text()
+        for local, escaped in (('poster="/echo/media/a4c-normal.jpg"', 'poster="https://external.test/a4c-normal.jpg"'),
+                               ('src="/echo/media/a4c-normal.mp4"', 'src="/media/a4c-normal.mp4"'),
+                               ('src="/echo/media/a4c-normal.jpg"', 'src="https://external.test/a4c-normal.jpg"'),
+                               ('href="/echo/media/a4c-normal.mp4"', 'href="/media/a4c-normal.mp4"'),
+                               ('url(/echo/fonts/Vazirmatn-Regular.woff)', 'url(/fonts/Vazirmatn-Regular.woff)')):
+            with self.subTest(escaped=escaped):
+                (dist / 'index.html').write_text(original.replace(local, escaped))
+                with self.assertRaisesRegex(ValueError, 'escapes /echo/'):
+                    validate_dist(dist, self.source)
+        (dist / 'index.html').write_text(original)
+
+    def test_basic_viewer_does_not_allow_inline_javascript(self):
+        dist = self.output_fixture()
+        with (dist / 'index.html').open('a') as output:
+            output.write('<script nomodule>alert("unreviewed")</script>')
+        with self.assertRaisesRegex(ValueError, 'not inline script'):
             validate_dist(dist, self.source)
 
     def test_transfer_budget_is_enforced(self):

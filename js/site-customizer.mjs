@@ -51,7 +51,7 @@ function textBlocks(){
 }
 const extraPage=document.body.dataset.extraPage?(await import('./extra-page.js')).renderExtraPage:null;
 function apply(){textBlocks();navigation();appearance();extraPage?.(documents,preview,lang(),source);enhanceToolbars();}
-const paths=['content/appearance.json','content/navigation.json'];if(document.body.dataset.extraPage)paths.push('content/extra-pages.json');if(Object.hasOwn(pages,page))paths.push(`content/pages/${page}.json`);
+const paths=['content/appearance.json','content/navigation.json'];if(document.body.dataset.extraPage)paths.push('content/extra-pages.json');if(Object.prototype.hasOwnProperty.call(pages,page))paths.push(`content/pages/${page}.json`);
 await Promise.allSettled(paths.map(async path=>{try{documents[path]=await read(path);}catch{/* The original template remains available. */}}));apply();
 new MutationObserver(()=>{apply();}).observe(root,{attributes:true,attributeFilter:['lang','data-theme']});
 window.addEventListener('site-articles-ready',appearance);
