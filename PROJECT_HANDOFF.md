@@ -214,6 +214,8 @@ Cloudflare deployment after public checks.
 
 ## AUS correspondence preference and preparation recovery · 2026-12-02 UTC
 
+Later the same day, the Arash mail inbox was limited to prepared tailored letters with current evidence. The separate General enquiries view appears after the five-day intake window and a completed research attempt. A verified employer contact and an explicit, reviewed two-PDF package are required for outreach. Research refresh prioritizes usable due evidence with a reserved turn for the oldest due items. Production evidence is recorded in the corresponding release tag.
+
 The AUS connector acknowledges successful bodyless PostgREST writes for preferences, drafts and defaults. The correspondent can save a default-template preference and review each send individually. Application preparation has a bounded timeout and keeps the selected CV and evidence for a fresh retry. The status panel retains the last same-owner connection summary when a status request temporarily fails. The release tag records deployment and verification.
 
 ## AUS Google consent popup · 2026-11-29 UTC
