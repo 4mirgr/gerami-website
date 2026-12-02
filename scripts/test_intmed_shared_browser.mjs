@@ -22,13 +22,14 @@ const server=http.createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
-const ID='00000000-0000-4000-8000-000000000001';let signedIn=true,approved=true,logoutFails=false;
+const ID='00000000-0000-4000-8000-000000000001';let signedIn=true,approved=true,logoutFails=false,holdStartup=true,resumeStartup;
 const account={id:ID,email:'student@example.test',name:'Student',username:'student',role:'user',sessionStartedAt:'2026-11-28T00:00:00Z'};
 const profile={id:ID,username:'student',email:account.email,full_name:'Student',role:'user',approved:true,rejected:false};
 const calls=[];const context=await browser.newContext({viewport:{width:1280,height:900}});
-await context.addInitScript(()=>{sessionStorage.setItem('intmed_supabase_session',JSON.stringify({access_token:'forged-old-token',user:{id:'forged-owner'}}));localStorage.setItem('intmed_supabase_session','forged-old-token');});
+await context.addInitScript(()=>{localStorage.setItem('bp_theme','dark');sessionStorage.setItem('intmed_supabase_session',JSON.stringify({access_token:'forged-old-token',user:{id:'forged-owner'}}));localStorage.setItem('intmed_supabase_session','forged-old-token');});
 await context.route('**/api/account/**',async route=>{
  const action=new URL(route.request().url()).pathname.split('/').pop();
+ if(action==='session'&&holdStartup)await new Promise(resolve=>resumeStartup=resolve);
  if(action==='logout'){if(logoutFails){await route.fulfill({status:503,json:{error:'account_unavailable'}});return;}signedIn=false;}
  await route.fulfill({json:action==='providers'?{google:false,email:true}:signedIn?{authenticated:true,account}:{authenticated:false,account:null,canRefresh:false}});
 });
@@ -45,7 +46,25 @@ await context.route('**/api/intmed/**',async route=>{
 });
 const page=await context.newPage();const credentialRequests=[];page.on('request',req=>{if(req.headers().authorization)credentialRequests.push(req.url());});const pageErrors=[];page.on('pageerror',err=>pageErrors.push(err.message));
 try{
- await page.goto(origin+'/intmed/');await page.locator('#appRoot').waitFor({state:'visible',timeout:25000});
+ await page.goto(origin+'/intmed/');
+ const waiting=page.locator('#intmed-shared-status');await waiting.getByRole('progressbar').waitFor();
+ assert.equal(await waiting.getAttribute('data-state'),'loading');
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark','Saved IntMed theme applies before the native app loads');
+ assert.equal(await waiting.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0),true,'The actual site logo loads');
+ for(const width of [320,390,900,1440]){
+  await page.setViewportSize({width,height:900});
+  const view=await waiting.locator('.shared-entry-card').evaluate(card=>{const rect=card.getBoundingClientRect(),css=getComputedStyle(card),emblem=card.querySelector('.shared-entry-emblem');return{left:rect.left,right:rect.right,width:rect.width,height:rect.height,font:css.fontFamily,animation:getComputedStyle(emblem,'::after').animationName,overflow:document.documentElement.scrollWidth>innerWidth};});
+  assert(view.left>=0&&view.right<=width&&view.width<=440&&view.height<=900,JSON.stringify(view));assert(!view.overflow);assert.match(view.font,/Vazirmatn/);assert.equal(view.animation,'shared-entry-orbit');
+  for(const link of await waiting.locator('nav a').all())assert((await link.boundingBox()).height>=44);
+  if(process.env.INTMED_GATE_SCREENSHOT_DIR){await fs.mkdir(process.env.INTMED_GATE_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.INTMED_GATE_SCREENSHOT_DIR,'waiting-'+width+'.png')});}
+ }
+ await waiting.locator('[data-shared-language]').click();await page.setViewportSize({width:320,height:900});
+ assert(!/[\u0600-\u06ff]/.test(await waiting.innerText()));assert.equal(await waiting.getAttribute('dir'),'ltr');assert.equal(await waiting.locator('.shared-entry-card').evaluate(el=>getComputedStyle(el).direction),'ltr');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ if(process.env.INTMED_GATE_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.INTMED_GATE_SCREENSHOT_DIR,'waiting-en-320.png')});
+ await waiting.locator('[data-shared-language]').click();
+ await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await waiting.locator('.shared-entry-emblem').evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
+ await page.emulateMedia({reducedMotion:'no-preference'});await page.setViewportSize({width:1280,height:900});
+ holdStartup=false;resumeStartup();await page.locator('#appRoot').waitFor({state:'visible',timeout:25000});
  const state=await page.evaluate(()=>({id:window.IntMedBackend.session().user.id,token:window.IntMedBackend.session().access_token,legacy:sessionStorage.getItem('intmed_supabase_session'),saved:localStorage.getItem('intmed_supabase_session')}));
  assert.deepEqual(state,{id:ID,token:undefined,legacy:null,saved:null});
  await page.evaluate(()=>window.INTMED_SHARED_AUTH.request('/rest/v1/study_state?user_id=eq.00000000-0000-4000-8000-000000000001&updated_at=eq.2026-01-01T12%3A30%3A00Z',{method:'PATCH',body:'{}'}));
@@ -54,6 +73,7 @@ try{
  assert.equal(await page.evaluate(()=>window.IntMedBackend.signOut().then(()=>false,()=>true)),true);
  assert.equal(await page.evaluate(()=>window.IntMedBackend.session().user.id),ID);
  approved=false;await page.reload();await page.getByText('حساب سایت معتبر است؛ دسترسی آموزشی IntMed هنوز تایید نشده یا معلق است.').waitFor();assert.equal(await page.locator('#appRoot').isVisible(),false);
+ assert.equal(await waiting.getAttribute('data-state'),'attention');assert.equal(await waiting.getByRole('progressbar').count(),0);assert.equal(await waiting.locator('.shared-entry-emblem').evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
  approved=true;await page.goto(origin+'/intmed/');await page.locator('#appRoot').waitFor({state:'visible'});
  await page.evaluate(()=>{sessionStorage.setItem('intmed_session_started',String(Date.now()-13*60*60*1000));window.INTMED_SHARED_AUTH.enforceSessionAge();});
  await page.getByText('زمان نشست آموزشی تمام شده است. برای ادامه دوباره وارد حساب مشترک شوید.').waitFor();

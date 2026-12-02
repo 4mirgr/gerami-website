@@ -2,6 +2,7 @@
 let pending,queue=Promise.resolve();
 // These exchanges can use two consecutive 12s provider deadlines before the
 // server returns the verified session or confirms the password change.
+// Recovery can also check an existing account before verifying the link.
 const twoStageRequests=new Set(['login','refresh','signup','password','google-connection','google-link']);
 async function signalVentilatorWorker(message){
  try{
@@ -17,7 +18,7 @@ async function signalVentilatorWorker(message){
 export const syncOfflineEducation=account=>account?.id?signalVentilatorWorker({type:'SYNC_SUBJECT',subject:account.id}):Promise.resolve();
 export const clearOfflineEducation=()=>signalVentilatorWorker({type:'CLEAR_LEASE'});
 async function transport(path,body){
- const response=await fetch('/api/account/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(twoStageRequests.has(path.split('?')[0])?30000:16000)});
+ const response=await fetch('/api/account/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(path==='recovery-confirm'?42000:twoStageRequests.has(path.split('?')[0])?30000:16000)});
  const data=await response.json();
  if(!response.ok){const error=new Error(data.error||'account_unavailable');error.status=response.status;throw error;}
  return data;

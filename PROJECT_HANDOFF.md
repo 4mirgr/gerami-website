@@ -1,6 +1,17 @@
+## Private edema reference learning — 2026-11-30
+
+The mounted IntMed update adds three empty public topic entries for edema,
+nephrotic edema and ascites, plus a generic owner-scoped reference renderer.
+New clinical lessons, questions and the uploaded book figure stay in the confirmed
+owner's private study state; none enters the public build or source repository.
+Reference modules have no exam dates or Calendar exports and preserve the existing
+nephrology timetable. Shared-account boundaries and every other application pin
+remain unchanged. Verify exact source/root CI and Cloudflare before merging the
+private reference payload. Delivery receipt: `release/edema-reference-2026-11-30`.
+
 # Canonical project handoff / راهنمای ادامهٔ پروژه
 
-Updated 2026-11-29 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant source before editing. Final live release receipts are stored in annotated Git tags under `release/`; fetch tags and read the newest relevant tag message for the actual merge SHA, deployment ID and verification. A tag is created only after live checks succeed. This is current state; dated documents and old chat summaries are historical evidence, not authority over later owner decisions. Keep this file updated alongside each meaningful change, with actual tests and remote/deployment results. Never equate local edits, a commit, a push, CI, and live deployment.
+Updated 2026-11-30 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant source before editing. Final live release receipts are stored in annotated Git tags under `release/`; fetch tags and read the newest relevant tag message for the actual merge SHA, deployment ID and verification. A tag is created only after live checks succeed. This is current state; dated documents and old chat summaries are historical evidence, not authority over later owner decisions. Keep this file updated alongside each meaningful change, with actual tests and remote/deployment results. Never equate local edits, a commit, a push, CI, and live deployment.
 
 ## Ventilator offline lease preparation · 2026-11-29
 
@@ -9,6 +20,133 @@ The owner requested a downloadable Android test package, local offline access wi
 This website worktree is not deployed. Its Cloudflare Pages production secret `VENTILATOR_OFFLINE_SIGNING_JWK` is still absent: auto-review rejected uploading the private signing key without explicit owner approval for that destination. The endpoint fails closed with 503 until that binding exists. Do not copy the private JWK into Git, a chat message, a client bundle, or another configuration path. After explicit approval, provision the Pages secret, rerun the full checks on the exact source pin, merge via CI, verify the live endpoint with the owner account and a guest, then record the deployment receipt. The public simulator bundle still contains all online teaching content; separate premium files server-side before paid access is claimed. Browser offline time checks cannot guarantee resistance to a compromised device or manipulated storage/clock.
 
 Use plain Persian ه in site copy, including words like «درباره من» and «ادامه مطلب». Apply the same spelling to visible CMS and Telegram article text at render time. Preserve approved editorial snapshots, link destinations and letters such as تأیید and مسئول.
+
+## Branded accounts and email recovery — 2026-11-30
+
+The owner requests a clear, opaque login/signup card matching the IntMed entry
+panel, with the existing logo, theme/language controls and full educational signup
+fields. Signup fills a responsive 1080px card with equal adjacent columns on
+desktop and one readable column on phones; login stays compact. It never grants roles, approval
+or subscriptions from self-reported qualifications. Legacy API callers remain
+compatible. Authenticated account settings keep their surrounding navigation.
+
+Recovery supports a token hash held only in the URL fragment and then private
+module memory. An explicit first-party confirmation POST verifies the fixed
+recovery type before issuing HttpOnly cookies. GET/page preview does not consume
+the link. Different or unresolved current identities cannot be silently replaced;
+old PKCE signup/Google/recovery callbacks remain supported.
+
+Email subjects/templates and the optional signed Send Email Hook use the sender
+name «دکتر گرامی». The hook reuses the existing Resend secret within the server,
+checks Standard Webhooks HMAC/time bounds and uses provider idempotency. It never
+exports credentials or returns session tokens. Provider acceptance is separate
+from inbox delivery. Secure email-change token pairing and old-address security
+warnings are preserved.
+
+The owner subsequently configured Resend custom SMTP with the requested sender
+name and a 30-email/hour limit. The branded confirmation/recovery subject and
+content settings were applied and read back after the matching website was live.
+The optional Send Email Hook remains disabled; custom SMTP is the active path.
+Credential authentication and actual inbox delivery are not established by a
+saved configuration. Operational receipt: `release/auth-smtp-templates-2026-11-30`.
+No real recipient email, password reset, educational approval or paid-plan change
+is part of technical verification. Final evidence and any remaining mail setup
+belong in `release/branded-accounts-recovery-2026-11-30`.
+
+## Compact inline lesson actions — 2026-11-30
+
+Lesson and personal-content buttons now use 44px minimum height, 18px symbols
+and an inline count beside the full single-line label. Existing raised surfaces,
+theme palettes, blue header controls and routes stay stable. Narrow layouts use
+fewer columns rather than clipping labels; rows continue to fill their container.
+The longer ventilator simulation action occupies a full row, including on phones.
+Browser checks cover populated three-digit counts, aligned centers, complete
+labels, compact height, bilingual layouts and the existing learning-state checks.
+Release evidence belongs in `release/intmed-compact-buttons-2026-11-30` after
+full source/host gates and live verification.
+
+## Theme-aware IntMed buttons · 2026-11-30
+
+The owner requested lighter Day-mode buttons with readable text. Raised lesson
+and personal-content controls now use a shared theme palette: pale blue
+with dark text in Day, deep blue with light text in Night, and cream/amber in
+Night Shift. Blue-header controls retain their previous blue colors. Hover,
+selected and count-badge colors adapt as well. The raised
+shape, full-width arrangement, compact navigation icons, labels and routes stay
+stable. Full source/host gates and live verification precede release; final
+evidence belongs in `release/intmed-button-themes-2026-11-30`.
+
+## Raised full-width lesson actions · 2026-11-30
+
+Topic lesson/flashcard/MCQ/KF-PMP/image/table buttons use the raised blue
+command-deck surfaces and readable Vazirmatn labels. Flexible equal-width rows
+fill the topic container: six columns on desktop, three on tablets, two on
+phones, with a partial final row growing to fill its width. Personal highlights
+and notes use matching half-row buttons. Full labels wrap instead of truncating;
+count badges remain separate from the text. Existing icons, routes, active
+panels, saved practice and the restored heart/tag/mastery controls stay stable.
+The three requested lower navigation tabs have matching compact 18px SVG icons:
+books for Library/workshop, an image and path for Images/algorithms, and panels
+for Dashboard. Existing tab labels, accessible names and order are preserved.
+The preceding Tehran calendar and waiting-panel work must be preserved. Final
+source/host CI and production evidence belong in
+`release/intmed-lesson-buttons-2026-11-30` after successful verification.
+
+## Tehran calendar and aligned study settings · 2026-11-29
+
+The Classroom and Dashboard now use the same Jalali date picker and 24-hour
+Tehran time controls. Date, minutes and time controls share matched widths and
+heights at phone and desktop sizes. The active UI language labels the calendar
+and time fields. Saved civil-date and time values keep their existing formats.
+
+The IntMed mount pins `b896e9f139cf8bb5a21a9105b7e12af0b77c1bd0`. The exact mounted
+build, shared-account browser checks and legacy service-worker update passed
+locally. The source project checks and host verification precede Cloudflare
+publication. Store the production receipt in an annotated release tag after
+confirming the active Pages deployment and hosted assets.
+
+## Classic IntMed navigation and original topic actions · 2026-11-29
+
+The owner requested more classic, raised buttons inside the blue command deck.
+The lower navigation fills its box with equal-width desktop columns and two
+full-width mobile columns; the authorized administrator's fifth tab spans the
+last row. Active, hover, pressed and keyboard-focus states remain distinct.
+Upper controls use the same subtle raised surfaces. Existing menu order and
+internal IDs stay stable.
+
+The owner's clarification identifies the heart, tag and mastery controls under
+each topic, not the disclosure arrows. Their original outlined heart and readable
+text pills are restored by removing the generated-symbol overrides. The compact
+lesson content-type symbols remain. Existing like/tag/mastery values, user notes
+and learning state are untouched. Mobile titles occupy a separate row so the
+restored controls fit naturally. Focused source browser tests cover both languages,
+320/390/900/1440px, four/five tabs, full-row coverage, original action visibility
+and like/unlike persistence. Full exact-source and host gates are required before
+production; final evidence belongs in `release/intmed-classic-controls-2026-11-29`.
+The preceding waiting-panel release remains in place.
+
+## Branded IntMed account waiting panel · 2026-11-29
+
+The hosted shared-account bootstrap now uses the existing IntMed logo, a compact
+glass card, a rotating outline and an indeterminate waiting track. Both animations
+run only while checking access and stop for approval/error states; reduced-motion
+preferences disable them. The saved native `bp_theme` (or system preference) is
+applied before the native application loads. Persian/English text and language
+switching remain local and do not repeat account requests. Links are readable
+44px targets; language selection is a compact control, and retry remains
+available only through the existing failure path. No progress percentage or
+invented completion estimate is displayed.
+
+`css/intmed-shared-session.css` is scoped to the hosted gate and loaded only by
+the IntMed build adapter with its content hash. Initial static markup matches
+the branded loader. The upstream checkout, account/approval checks, script order,
+private learning state and other mounted apps are unchanged. Focused adapter,
+language and real-source browser checks pass, including actual logo delivery,
+320/390/900/1440px sizing, saved dark theme and reduced motion. The local complete
+gate still stops at the existing homepage snapshot assertion (`articleDelivery`
+is absent from the exported workspace snapshot); hosted
+full browser/combined-build checks must pass before merge. Final production
+evidence belongs in `release/intmed-waiting-panel-2026-11-29` after verification.
 
 ## Learning menu and plan settings · 2026-11-29
 
@@ -73,6 +211,10 @@ combined-build gates. The final language/display-only follow-up must pass the sa
 exact-source and root gates before merge. Preserve the concurrent AUS consent recovery pin from PR113.
 Deployment is not confirmed until a release receipt records the exact commit and
 Cloudflare deployment after public checks.
+
+## AUS correspondence preference and preparation recovery · 2026-12-02 UTC
+
+The AUS connector acknowledges successful bodyless PostgREST writes for preferences, drafts and defaults. The correspondent can save a default-template preference and review each send individually. Application preparation has a bounded timeout and keeps the selected CV and evidence for a fresh retry. The status panel retains the last same-owner connection summary when a status request temporarily fails. The release tag records deployment and verification.
 
 ## AUS Google consent popup · 2026-11-29 UTC
 

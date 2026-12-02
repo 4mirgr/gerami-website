@@ -145,10 +145,11 @@ async function browserChecks(){
   const protectedRequests=[];page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/echo/'))protectedRequests.push(request.url());});
   await page.goto(local+'/pages/account.html?next='+encodeURIComponent(destination));
   await page.locator('[data-account-mode=signup]').click();
-  for(const [name,value] of Object.entries({email:'learner@example.test',username:'echo-learner',name:'Echo learner',password:'synthetic-browser-password'}))await page.locator('[data-account-form=signup] [name='+name+']').fill(value);
-  if(destination==='/intmed/')await page.locator('#intmed-signup-degree').selectOption('رزیدنت سال ۴');
+  for(const [name,value] of Object.entries({email:'learner@example.test',username:'echo-learner',name:'Echo learner',password:'synthetic-browser-password',passwordConfirm:'synthetic-browser-password'}))await page.locator('[data-account-form=signup] [name='+name+']').fill(value);
+  const degree=destination==='/intmed/'?'رزیدنت سال ۴':'پرستار';
+  await page.locator('#intmed-signup-degree').selectOption(degree);
   await page.locator('[data-account-form=signup] button').click();await page.waitForFunction(()=>document.querySelector('#account-status').dataset.kind==='success');
-  assert.equal(submitted.next,destination);assert.equal(submitted.degree,destination==='/intmed/'?'رزیدنت سال ۴':undefined);assert.deepEqual(protectedRequests,[],'Anonymous account branding must use public assets');
+  assert.equal(submitted.next,destination);assert.equal(submitted.degree,degree);assert.equal(submitted.passwordConfirm,submitted.password);assert.deepEqual(protectedRequests,[],'Anonymous account branding must use public assets');
   await signup.close();
   }
   console.log('PASS Echo browser: existing account cookies open both modules, login/current-session return to Echo, recovery/reauth stay put and signup preserves destination without protected branding requests.');

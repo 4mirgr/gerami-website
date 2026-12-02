@@ -18,20 +18,24 @@ class IntmedSharedAdapter(unittest.TestCase):
             subprocess.run(['node',str(script)],check=True,capture_output=True)
 
     def test_loader_waits_for_safe_bootstrap_instead_of_evaluating_native_app_early(self):
-        source='<body><div class="login-gate" id="loginGate" dir="rtl" lang="fa">'+''.join('<script src="'+name+'?v=abc123"></script>' for name in SCRIPT_FILES)+'</body>'
+        source='<head></head><body><div class="login-gate" id="loginGate" dir="rtl" lang="fa">'+''.join('<script src="'+name+'?v=abc123"></script>' for name in SCRIPT_FILES)+'</body>'
         result=patch_index(source)
         self.assertNotIn('<script src="config.js',result)
         self.assertIn('type="module" src="/js/intmed-shared-session.mjs"',result)
         payload=result.split('id="intmed-shared-scripts">')[1].split('</script>')[0]
         self.assertEqual([p.split('?')[0] for p in json.loads(payload)],list(SCRIPT_FILES))
         self.assertIn('id="loginGate" dir="rtl" lang="fa" style="display:none"',result)
+        self.assertIn('/css/intmed-shared-session.css',result)
+        self.assertIn('src="/intmed/assets/logo.png"',result)
+        self.assertIn('data-state="loading"',result)
 
     def test_adapted_script_urls_change_to_their_actual_content_version(self):
-        source='<body><div class="login-gate" id="loginGate" dir="rtl" lang="fa">'+''.join('<script src="'+name+'?v=old123"></script>'.replace('old123','abc123') for name in SCRIPT_FILES)+'</body>'
-        result=patch_index(source,{'js/intmed-backend.js':'0123456789abcdef'},'fedcba9876543210')
+        source='<head></head><body><div class="login-gate" id="loginGate" dir="rtl" lang="fa">'+''.join('<script src="'+name+'?v=old123"></script>'.replace('old123','abc123') for name in SCRIPT_FILES)+'</body>'
+        result=patch_index(source,{'js/intmed-backend.js':'0123456789abcdef'},'fedcba9876543210','aabbcc0011223344')
         self.assertIn('js/intmed-backend.js?v=0123456789abcdef',result)
         self.assertNotIn('js/intmed-backend.js?v=abc123',result)
         self.assertIn('/js/intmed-shared-session.mjs?v=fedcba9876543210',result)
+        self.assertIn('/css/intmed-shared-session.css?v=aabbcc0011223344',result)
 
     def test_pwa_registration_still_runs_when_bootstrap_finishes_after_load(self):
         original="(function(){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(){}).catch(function(){});});})();"

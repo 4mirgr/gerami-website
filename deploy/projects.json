@@ -1,13 +1,13 @@
 {
   "intmed": {
     "repository": "https://github.com/4mirgr/intMed-study-plan.git",
-    "commit": "915f4fa123dad7a8a009d93e6f5b00718db4eff7",
+    "commit": "bb2ff06620c7576a40cd0789fa01562847fa17d8",
     "public_directory": "docs",
     "mount": "intmed"
   },
   "aus": {
     "repository": "https://github.com/4mirgr/immi-arash-amir.git",
-    "commit": "0ac883ba759e1865671879aa8fa9e7d0ad554ede",
+    "commit": "881fadcbca95aee1c4d1006e87e6f3b1f52c0749",
     "public_directory": "dist",
     "mount": "aus"
   },
