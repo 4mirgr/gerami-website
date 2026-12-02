@@ -15,7 +15,7 @@ const entry=await readFile(path.join(artifact,'echo','index.html'),'utf8');
 const modulePath=entry.match(/<script\b[^>]*\bsrc="([^"]+)"/)?.[1];
 const cssPath=entry.match(/<link\b[^>]*\bhref="([^"]+\.css)"/)?.[1];
 assert(modulePath?.startsWith('/echo/assets/'),'The artifact must contain an Echo-base compiled module');
-assert(cssPath?.startsWith('/echo/assets/'),'The artifact must contain Echo-base compiled CSS');
+if(cssPath)assert(cssPath.startsWith('/echo/assets/'),'An entry stylesheet must stay within the Echo mount');
 assert(!entry.includes('/@vite/client'),'A development server is not a compiled mount');
 const realFetch=globalThis.fetch,access='echo.mounted.synthetic.access',refresh='echo-mounted-synthetic-refresh';
 const identity={id:'echo-mounted-learner',email:'mounted@example.test',name:'Echo learner',username:'echo-mounted',role:'user',session_started_at:'2026-11-28T00:00:00Z'};
@@ -37,7 +37,7 @@ globalThis.fetch=async(input,options={})=>{
  if(route==='/auth/v1/logout'){assert(authorized);revoked=true;return new Response(null,{status:204});}
  throw Error('Unexpected synthetic provider route: '+route);
 };
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.woff2':'font/woff2','.webm':'video/webm','.gif':'image/gif','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.woff2':'font/woff2','.woff':'font/woff','.webm':'video/webm','.mp4':'video/mp4','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
 const serverErrors=[];
 const server=createServer(async(req,res)=>{
  try{
@@ -77,6 +77,7 @@ try{
  const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+ await context.addInitScript(()=>Object.defineProperty(AbortSignal,'timeout',{value:undefined,configurable:true}));
  const external=[],resources=[],failed=[],runtime=[];
  await context.route('**/*',route=>{
   const url=new URL(route.request().url());
@@ -96,6 +97,23 @@ try{
  await page.locator('[data-account-form=login] [name=password]').fill('synthetic-mounted-password');
  await page.locator('[data-account-form=login] button').click();await page.waitForURL(origin+'/echo/');
  await page.getByRole('heading',{name:'کارگاه اکوکاردیوگرافی'}).waitFor({state:'visible'});
+ await page.getByTestId('reference-player').waitFor({state:'visible'});
+ await page.waitForFunction(()=>{const v=document.querySelector('[data-testid="reference-video"]');return v&&v.readyState>=2&&v.videoWidth>=300&&!v.error;});
+ assert.equal(await page.getByTestId('ultrasound-canvas').count(),0,'The initial view must show real cine before the simulation is selected');
+ const firstFrame=await page.getByTestId('reference-video').evaluate(video=>{
+  const image=document.createElement('canvas');image.width=video.videoWidth;image.height=video.videoHeight;
+  const context=image.getContext('2d');context.drawImage(video,0,0);
+  const pixels=context.getImageData(0,0,image.width,image.height).data;
+  let dark=0,bright=0;
+  for(let i=0;i<pixels.length;i+=4){const value=Math.max(pixels[i],pixels[i+1],pixels[i+2]);if(value<25)dark++;if(value>100)bright++;}
+  return {dark,bright,width:video.videoWidth,height:video.videoHeight,paused:video.paused,poster:new URL(video.poster).pathname,source:new URL(video.currentSrc).pathname};
+ });
+ assert(firstFrame.dark>500&&firstFrame.bright>500,'The actual decoded entry cine must contain visible image pixels rather than a blank video surface');
+ assert.equal(firstFrame.paused,true,'Reduced-motion entry must retain the real first frame without autoplay');
+ assert.equal(firstFrame.poster,'/echo/media/a4c-normal.jpg','The first-frame poster must stay within the protected mounted media');
+ assert.match(firstFrame.source,/^\/echo\/media\/a4c-normal\.(?:webm|mp4)$/);
+ assert(await page.getByLabel('Gain',{exact:true}).isDisabled(),'A real recording must not expose modeled acquisition controls');
+ await page.getByRole('button',{name:'مدل تعاملی',exact:true}).click();
  const canvas=page.getByTestId('ultrasound-canvas');await canvas.waitFor({state:'visible'});
  await page.waitForFunction(()=>{
   const c=document.querySelector('[data-testid="ultrasound-canvas"]'),pixels=c?.getContext('2d')?.getImageData(0,0,c.width,c.height).data;
@@ -104,8 +122,10 @@ try{
  });
  await page.evaluate(()=>document.fonts.ready);
  assert(resources.some(r=>r.path===modulePath&&r.status===200),'Compiled Echo-base JS must load');
- assert(resources.some(r=>r.path===cssPath&&r.status===200),'Compiled Echo-base CSS must load');
- assert(resources.some(r=>r.path.startsWith('/echo/')&&r.path.endsWith('.woff2')&&r.status===200),'The mounted local Persian font must load');
+ const compiledStyles=resources.filter(r=>r.type==='stylesheet'&&/^\/echo\/assets\/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8,}\.css$/.test(r.path)&&r.status===200).map(r=>r.path);
+ assert(compiledStyles.length>0,'The actual compiled workstation stylesheet must load within the Echo mount, including when its import is deferred');
+ if(cssPath)assert(compiledStyles.includes(cssPath),'The declared Echo entry stylesheet must load');
+ assert(resources.some(r=>/^\/echo\/fonts\/Vazirmatn(?:-(?:Regular|Bold))?\.woff2?$/.test(r.path)&&r.status===200),'A reviewed mounted Persian font must load');
  const cookies=await context.cookies();assert(cookies.some(c=>c.name===COOKIE_ACCESS&&c.httpOnly&&c.secure&&c.sameSite==='Lax'));
  const freeze=page.getByRole('button',{name:'Freeze',exact:true});
  if(await freeze.count())await freeze.click();
@@ -133,22 +153,42 @@ try{
  await page.getByTestId('reference-player').waitFor({state:'visible'});
  await page.waitForFunction(()=>{const v=document.querySelector('[data-testid="reference-video"]');return v&&v.readyState>=2&&!v.error;});
  const mediaPath=await page.getByTestId('reference-video').evaluate(v=>new URL(v.currentSrc).pathname);
- assert.equal(mediaPath,'/echo/media/a4c-normal.webm');
+ assert.match(mediaPath,/^\/echo\/media\/a4c-normal\.(?:webm|mp4)$/);
  assert(await page.getByLabel('Gain',{exact:true}).isDisabled());
- const partial=await page.evaluate(async url=>{const response=await fetch(url,{credentials:'same-origin',headers:{Range:'bytes=0-31'}});return {status:response.status,range:response.headers.get('Content-Range'),cache:response.headers.get('Cache-Control'),bytes:(await response.arrayBuffer()).byteLength};},origin+mediaPath);
- assert.equal(partial.status,206);assert.match(partial.range,/^bytes 0-31\//);assert.match(partial.cache,/private, no-store/);assert.equal(partial.bytes,32);
+ for(const resource of new Set([mediaPath,'/echo/media/a4c-normal.mp4',firstFrame.poster])){
+  const partial=await page.evaluate(async url=>{const response=await fetch(url,{credentials:'same-origin',headers:{Range:'bytes=0-31'}});return {status:response.status,range:response.headers.get('Content-Range'),cache:response.headers.get('Cache-Control'),bytes:(await response.arrayBuffer()).byteLength};},origin+resource);
+  assert.equal(partial.status,206);assert.match(partial.range,/^bytes 0-31\//);assert.match(partial.cache,/private, no-store/);assert.equal(partial.bytes,32);
+ }
+ const fallback=await page.evaluate(async()=>{
+  const video=document.createElement('video');video.preload='auto';video.muted=true;video.hidden=true;document.body.append(video);
+  let timer;
+  try{
+   await new Promise((resolve,reject)=>{
+    video.onloadeddata=resolve;video.onerror=()=>reject(Error('Mounted H.264 fallback could not decode'));
+    timer=setTimeout(()=>reject(Error('Mounted H.264 fallback decode timed out')),10000);
+    video.src='/echo/media/a4c-normal.mp4';video.load();
+   });
+   return {ready:video.readyState,width:video.videoWidth,height:video.videoHeight};
+  }finally{clearTimeout(timer);video.remove();video.removeAttribute('src');video.load();}
+ });
+ assert(fallback.ready>=2&&fallback.width>=300&&fallback.height>=200,'The compatible mounted MP4 must decode through the browser video pipeline');
+ for(const filename of ['Vazirmatn-Regular.woff','Vazirmatn-Bold.woff']){
+  const font=await page.evaluate(async filename=>{const response=await fetch('/echo/fonts/'+filename,{credentials:'same-origin'});return {status:response.status,type:response.headers.get('Content-Type'),cache:response.headers.get('Cache-Control'),bytes:(await response.arrayBuffer()).byteLength};},filename);
+  assert.equal(font.status,200);assert.equal(font.type,'font/woff');assert.match(font.cache,/private, no-store/);assert(font.bytes>1000,'The static fallback must contain actual font bytes');
+ }
  assert.deepEqual(external,[],'The browser must not call any external provider or fetch missing mounted assets externally');
  assert.deepEqual(failed,[],'No compiled script, CSS, font, image or media may be missing');assert.deepEqual(runtime,[],'No browser runtime errors');assert.deepEqual(serverErrors,[]);
  await menu.click();await page.getByRole('button',{name:'خروج از حساب',exact:true}).click();
  await page.waitForURL(origin+'/pages/account.html?next=%2Fecho%2F');
- for(const resource of [modulePath,mediaPath]){
+ const compiledScripts=resources.filter(r=>r.type==='script'&&r.path.startsWith('/echo/assets/')&&r.status===200).map(r=>r.path);
+ for(const resource of new Set([modulePath,...compiledScripts,...compiledStyles,mediaPath,'/echo/media/a4c-normal.mp4',firstFrame.poster,'/echo/fonts/Vazirmatn-Regular.woff'])){
   const denied=await context.request.get(origin+resource);
   assert.equal(denied.status(),401,'Logged-out clients must not receive protected bytes');
   assert(!/text\/html/.test(denied.headers()['content-type']||''));
  }
  assert(providerCalls.includes('/functions/v1/intmed-login')&&providerCalls.includes('/auth/v1/logout'));
  assert.deepEqual(runtime,[]);assert.deepEqual(serverErrors,[]);
- console.log('PASS mounted compiled Echo: central anonymous sign-in, real shared-handler synthetic login, Echo-base JS/CSS/font/media, rendered scan/probe/PW/CW controls, shared menu, private cine range and logout asset denial.');
+ console.log('PASS mounted compiled Echo: shared sign-in, real default cine pixels/poster, modeled scan/probe/PW/CW controls, shared menu, native MP4 decode, private media ranges/WOFF delivery and logout asset denial.');
  await context.close();
 }finally{
  clearTimeout(timeout);globalThis.fetch=realFetch;

@@ -27,7 +27,7 @@ async function loadPublicDocument(path){
  if(publicSnapshot===undefined){
   try{const data=JSON.parse(globalThis.document?.getElementById('site-public-data')?.textContent||'null');articleDelivery=data?.articleDelivery;publicSnapshot=data?.version===1&&data.documents&&typeof data.documents==='object'?data.documents:null;}catch{publicSnapshot=null;}
  }
- if(publicSnapshot&&Object.hasOwn(publicSnapshot,path))return publicSnapshot[path];
+ if(publicSnapshot&&Object.prototype.hasOwnProperty.call(publicSnapshot,path))return publicSnapshot[path];
  if(path==='content/articles.json'&&articleDelivery&&/^[a-f0-9]{40}$/.test(articleDelivery.revision)&&/^[a-f0-9]{64}$/.test(articleDelivery.sha256)&&articleDelivery.bytes<=750000){
   const verified=async(url,timeout)=>{const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(timeout)});if(!r.ok)throw Error('Unavailable');const reader=r.body.getReader(),parts=[];let size=0;for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>articleDelivery.bytes){await reader.cancel();throw Error('Feed size');}parts.push(value);}const bytes=new Uint8Array(size);let at=0;for(const p of parts){bytes.set(p,at);at+=p.length;}const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(size!==articleDelivery.bytes||hash!==articleDelivery.sha256)throw Error('Feed integrity');return JSON.parse(new TextDecoder().decode(bytes));};
   try{return await verified('/content/articles.json',1800);}catch{return verified('https://raw.githubusercontent.com/4mirgr/gerami-website/'+articleDelivery.revision+'/content/articles.json',6000);}
@@ -51,7 +51,7 @@ export function validateDocument(path,data){
  must(managedPaths.includes(path),'مسیر این فایل قابل ویرایش نیست.');
  must(data&&typeof data==='object'&&!Array.isArray(data),'ساختار فایل معتبر نیست.');
  if(path==='content/appearance.json'){
-  must(Object.hasOwn(fonts,data.font),'فونت معتبر نیست.');
+  must(Object.prototype.hasOwnProperty.call(fonts,data.font),'فونت معتبر نیست.');
   for(const [key,min,max] of [['fontSize',14,22],['lineHeight',1.4,2.4],['headingWeight',400,900],['radius',0,36],['width',960,1440]])must(Number.isFinite(data[key])&&data[key]>=min&&data[key]<=max,`مقدار ${key} خارج از محدوده است.`);
   for(const mode of ['light','dark']){
    must(data[mode]&&typeof data[mode]==='object','تنظیمات روز و شب لازم است.');
@@ -59,7 +59,7 @@ export function validateDocument(path,data){
    for(const key of ['logo','wallpaper','background'])must((key==='background'&&data[mode][key]==='')||asset(data[mode][key]),'لوگو و تصویر کارت باید از رسانه‌های همین سایت باشند.');
   }
   if(Array.isArray(data.sections))data.sections=data.sections.filter(s=>s.id!=='explore');
-  must(Array.isArray(data.sections)&&data.sections.length===Object.keys(sections).length&&new Set(data.sections.map(s=>s.id)).size===Object.keys(sections).length&&data.sections.every(s=>Object.hasOwn(sections,s.id)&&typeof s.visible==='boolean'),'بخش‌های صفحه اصلی معتبر نیستند.');
+  must(Array.isArray(data.sections)&&data.sections.length===Object.keys(sections).length&&new Set(data.sections.map(s=>s.id)).size===Object.keys(sections).length&&data.sections.every(s=>Object.prototype.hasOwnProperty.call(sections,s.id)&&typeof s.visible==='boolean'),'بخش‌های صفحه اصلی معتبر نیستند.');
   must(data.sections.some(s=>s.id==='hero'&&s.visible),'معرفی سایت باید قابل نمایش باشد.');
  }else if(path==='content/navigation.json'){
   let count=0;

@@ -22,8 +22,12 @@ ROOT_FILES = ('package.json', 'package-lock.json', 'tsconfig.json', 'vite.config
               'playwright.config.ts', 'index.html')
 MEDIA_FILES = ('a4c-normal.webm', 'plax-normal.webm', 'psax-papillary-normal.webm',
                'plax-color-mr.webm', 'a4c-real.gif', 'plax-color-mr.gif',
+               'a4c-normal.mp4', 'plax-normal.mp4', 'psax-papillary-normal.mp4',
+               'plax-color-mr.mp4', 'a4c-normal.jpg', 'plax-normal.jpg',
+               'psax-papillary-normal.jpg', 'plax-color-mr.jpg',
                'manifest.json', 'ATTRIBUTION.md', 'README.md')
-FONT_FILES = ('Vazirmatn.woff2', 'OFL.txt', 'README.md')
+FONT_FILES = ('Vazirmatn.woff2', 'Vazirmatn-Regular.woff', 'Vazirmatn-Bold.woff',
+              'OFL.txt', 'README.md')
 PUBLIC_FILES = tuple('media/' + name for name in MEDIA_FILES) + tuple('fonts/' + name for name in FONT_FILES)
 SOURCE_EXTENSIONS = {'.ts', '.tsx', '.css'}
 MAX_FILE_BYTES = 4 * 1024 * 1024
@@ -49,14 +53,33 @@ def _regular_file(path):
 
 def _source_media_integrity(source):
     manifest = json.loads((source / 'research/media/manifest.json').read_text())
-    expected = {'research/media/' + name for name in MEDIA_FILES if name.endswith(('.webm', '.gif'))}
-    if manifest.get('schema_version') != 2 or {a.get('path') for a in manifest.get('assets', [])} != expected:
-        raise ValueError('Echo media manifest differs from the reviewed six-cine collection')
+    expected = {'research/media/' + name for name in MEDIA_FILES if name.endswith(('.webm', '.gif', '.mp4', '.jpg'))}
+    assets = manifest.get('assets') if isinstance(manifest, dict) else None
+    if (not isinstance(assets, list) or not all(isinstance(asset, dict) for asset in assets)
+            or manifest.get('schema_version') != 2 or len(assets) != len(expected)
+            or {asset.get('path') for asset in assets} != expected):
+        raise ValueError('Echo media manifest differs from the reviewed fourteen-asset collection')
     for asset in manifest['assets']:
         path = source / asset['path']
         _regular_file(path)
         if asset.get('license') != 'CC-BY-SA-3.0':
             raise ValueError('Echo media license changed; review the new source before publishing')
+        if path.suffix == '.webm':
+            stem = asset['path'].rsplit('.', 1)[0]
+            if asset.get('fallback_path') != stem + '.mp4' or asset.get('poster_path') != stem + '.jpg':
+                raise ValueError('Echo media variant links differ from their reviewed clinical cine: ' + path.name)
+        if path.suffix in {'.mp4', '.jpg'} and asset.get('derived_from') != asset['path'].rsplit('.', 1)[0] + '.webm':
+            raise ValueError('Echo derivative parent differs from its reviewed original cine: ' + path.name)
+        formats = {
+            '.mp4': {'media_kind': 'cine', 'format': 'video/mp4', 'codec': 'h264',
+                     'profile': 'Constrained Baseline', 'level': 31, 'pixel_format': 'yuv420p'},
+            '.jpg': {'media_kind': 'poster', 'format': 'image/jpeg', 'frame_index': 0,
+                     'source_timestamp_seconds': 0},
+        }
+        if (path.suffix in formats and
+                (any(asset.get(key) != value for key, value in formats[path.suffix].items())
+                 or (path.suffix == '.jpg' and any(key in asset for key in ('duration_seconds', 'frame_rate', 'frames'))))):
+            raise ValueError('Echo derivative format differs from the reviewed compatible media: ' + path.name)
         if path.stat().st_size != asset.get('bytes') or digest(path) != asset.get('sha256'):
             raise ValueError('Echo media integrity differs from its manifest: ' + path.name)
 
@@ -118,11 +141,15 @@ class _EntryAssets(HTMLParser):
         self.references = []
         self.root = False
         self.script = False
+        self.inline_styles = []
+        self.in_style = False
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
         if attributes.get('id') == 'root':
             self.root = True
+        if tag == 'style':
+            self.in_style = True
         if tag == 'script':
             if attributes.get('src'):
                 self.references.append(attributes['src'])
@@ -132,6 +159,24 @@ class _EntryAssets(HTMLParser):
                 raise ValueError('Echo output must use compiled local modules, not inline script')
         if tag == 'link' and attributes.get('rel') in {'stylesheet', 'modulepreload', 'preload', 'icon'}:
             self.references.append(attributes.get('href', ''))
+        if tag in {'video', 'source', 'img'} and attributes.get('src'):
+            self.references.append(attributes['src'])
+        if tag == 'video' and attributes.get('poster'):
+            self.references.append(attributes['poster'])
+        if tag == 'a':
+            target = urlsplit(attributes.get('href', ''))
+            # Ordinary outbound attribution remains a link, never an embedded
+            # resource. Local basic-viewer downloads must stay within /echo/.
+            if not target.scheme and not target.netloc and target.path.endswith(('.mp4', '.webm', '.jpg')):
+                self.references.append(attributes['href'])
+
+    def handle_endtag(self, tag):
+        if tag == 'style':
+            self.in_style = False
+
+    def handle_data(self, data):
+        if self.in_style:
+            self.inline_styles.append(data)
 
 
 def _local_asset(reference, parent, output):
@@ -150,6 +195,7 @@ def validate_dist(output: Path, source: Path) -> dict:
     output, source = Path(output).resolve(), Path(source).resolve()
     if not output.is_dir():
         raise ValueError('Echo build output is missing')
+    _source_media_integrity(source)
     total, compiled, names = 0, 0, set()
     for path in sorted(output.rglob('*')):
         if path.is_symlink():
@@ -186,11 +232,13 @@ def validate_dist(output: Path, source: Path) -> dict:
         raise ValueError('Echo output must contain its React root and compiled module entry')
     for reference in parser.references:
         _local_asset(reference, 'index.html', output)
-    for stylesheet in (output / 'assets').glob('*.css'):
-        for reference in re.findall(r'url\(\s*[\'"]?([^\s)\'"]+)', stylesheet.read_text()):
+    stylesheets = [(stylesheet.read_text(), 'assets/' + stylesheet.name) for stylesheet in (output / 'assets').glob('*.css')]
+    stylesheets.append((''.join(parser.inline_styles), 'index.html'))
+    for css, parent in stylesheets:
+        for reference in re.findall(r'url\(\s*[\'"]?([^\s)\'"]+)', css):
             if reference.startswith('data:'):
                 continue
-            _local_asset(reference, 'assets/' + stylesheet.name, output)
+            _local_asset(reference, parent, output)
     if not any(name.startswith('assets/') and name.endswith('.js') for name in names):
         raise ValueError('Echo compiled JavaScript is missing')
     return {'files': len(names), 'bytes': total, 'compiled_bytes': compiled}
