@@ -11,6 +11,12 @@ private reference payload. Delivery receipt: `release/edema-reference-2026-11-30
 
 # Canonical project handoff / راهنمای ادامهٔ پروژه
 
+## Ventilator learning and documentation source pin · 2026-12-02
+
+This branch pins Ventilator source `1e9660c7e9476f037c69ff2fca9dcb53cee135ce` and explicitly mounts its new lesson UI, offline client files, and two static Vazirmatn WOFF fallback fonts. The source also contains formal registration letter drafts and a 10-page illustrated PDF guide; these documents remain in its own repository and are not copied into the site's public mount. The lesson now has a full-height chapter reader and separate self-assessment with four simulator-setting challenges. Waveform painting is capped while visible; Chromium viewport and model/offline tests passed locally.
+
+This is a user-interface/source-pinning release only. The offline-lease API and private Cloudflare signing secret are excluded; offline access still fails closed until the separate held PR and explicit owner approval for its secret. No paid content gate or real-patient functionality is activated. Validate this exact pin with the full site/browser checks and combined build before merging, then record the actual production deployment receipt.
+
 Updated 2026-11-30 (Asia/Tehran). Read this file, `AGENTS.md`, then the relevant source before editing. Final live release receipts are stored in annotated Git tags under `release/`; fetch tags and read the newest relevant tag message for the actual merge SHA, deployment ID and verification. A tag is created only after live checks succeed. This is current state; dated documents and old chat summaries are historical evidence, not authority over later owner decisions. Keep this file updated alongside each meaningful change, with actual tests and remote/deployment results. Never equate local edits, a commit, a push, CI, and live deployment.
 
 ## Ventilator offline lease preparation · 2026-11-29
