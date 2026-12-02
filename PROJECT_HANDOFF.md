@@ -206,6 +206,10 @@ exact-source and root gates before merge. Preserve the concurrent AUS consent re
 Deployment is not confirmed until a release receipt records the exact commit and
 Cloudflare deployment after public checks.
 
+## AUS correspondence preference and preparation recovery · 2026-12-02 UTC
+
+The AUS connector acknowledges successful bodyless PostgREST writes for preferences, drafts and defaults. The correspondent can save a default-template preference and review each send individually. Application preparation has a bounded timeout and keeps the selected CV and evidence for a fresh retry. The status panel retains the last same-owner connection summary when a status request temporarily fails. The release tag records deployment and verification.
+
 ## AUS Google consent popup · 2026-11-29 UTC
 
 The AUS browser launches Google consent from a fresh blank popup that retains its origin on the signed-in app's single-use ticket POST. The canonical Worker still rejects missing or untrusted origins. The Chrome regression captures the real POST headers when the opener serves `no-referrer`. An expired or rejected grant requires the affected owner to consent again. The host release tag records the exact frontend and Worker verification.
