@@ -218,6 +218,10 @@ Cloudflare deployment after public checks.
 
 ## AUS correspondence preference and preparation recovery · 2026-12-02 UTC
 
+Arash can choose a direct or a long-term-fit email and matching cover letter for a verified five-day general enquiry. After reviewing the exact sender, recipient and two PDFs, he can schedule a single message or a reviewed batch in the same workspace. The private server queue retains the approval and delivers through the selected Gmail account. General enquiries and All leads show the schedule and allow cancellation before dispatch. Current membership, employer evidence, deduplication, suppression and the existing daily scheduling limit still apply. The AUS release tag records the source, Worker and production site verification.
+
+The clinic correspondence filter distinguishes unanswered, due for follow-up, clinic replies, acknowledgements and closed threads. Arash can review a brief or requirements-focused follow-up and his saved PDF CV inside an eligible conversation. The sender rechecks the live thread and refuses a concurrent or later duplicate follow-up if an earlier attempt is still in flight, accepted or uncertain.
+
 Later the same day, the Arash mail inbox was limited to prepared tailored letters with current evidence. The separate General enquiries view appears after the five-day intake window and a completed research attempt. A verified employer contact and an explicit, reviewed two-PDF package are required for outreach. Research refresh prioritizes usable due evidence with a reserved turn for the oldest due items. Production evidence is recorded in the corresponding release tag.
 
 AUS now reports exact Gmail delivery receipts and excludes fully reserved items and application acknowledgements from new outreach. The All leads view retains those items and exposes the specific reason when review cannot proceed. Research may reuse fresh named-clinic evidence from the owner's bank after a blocked job-board read or an incomplete employer reading. Existing recipient, scope, restrictions and explicit approval checks apply.
