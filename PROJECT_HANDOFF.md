@@ -218,6 +218,10 @@ Cloudflare deployment after public checks.
 
 ## AUS correspondence preference and preparation recovery · 2026-12-02 UTC
 
+The 12:05 Tehran report is consistent with live 502 and 504 responses for the AUS opportunity list and Worker resource-limit events, while the D1 storage remained readable. The release reduces duplicate list processing, falls back to smaller same-page reads at the gateway boundary, and reports the HTTP error separately from an empty successful list. Source health can refresh independently.
+
+The manual email composer is available from the active and archived opportunity, source, scholarship, university, networking, private-mail and clinic records in both workspaces. It offers editable recipients and templates, owned attachments, and an exact per-recipient Gmail review. A low match score is never a manual draft gate. Native dialogs and the main workspace display notices above floating send controls. Dark controls, result cards and editors use distinct surfaces.
+
 Arash can choose a direct or a long-term-fit email and matching cover letter for a verified five-day general enquiry. After reviewing the exact sender, recipient and two PDFs, he can schedule a single message or a reviewed batch in the same workspace. The private server queue retains the approval and delivers through the selected Gmail account. General enquiries and All leads show the schedule and allow cancellation before dispatch. Current membership, employer evidence, deduplication, suppression and the existing daily scheduling limit still apply. The AUS release tag records the source, Worker and production site verification.
 
 The clinic correspondence filter distinguishes unanswered, due for follow-up, clinic replies, acknowledgements and closed threads. Arash can review a brief or requirements-focused follow-up and his saved PDF CV inside an eligible conversation. The sender rechecks the live thread and refuses a concurrent or later duplicate follow-up if an earlier attempt is still in flight, accepted or uncertain.
