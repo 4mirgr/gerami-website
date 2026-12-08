@@ -40,6 +40,7 @@ await context.route('**/api/intmed/**',async route=>{
  let json=[];
  if(name==='session')json={authenticated:true,account,profile:{...profile,approved}};
  else if(name==='rest/v1/profiles')json=request.headers().accept==='application/vnd.pgrst.object+json'?profile:[profile];
+ else if(name==='rest/v1/rpc/merge_intmed_study_delta')json={applied:true,duplicate:false,updated_at:'2026-12-08T07:00:00Z'};
  else if(name==='auth/v1/user')json={id:ID,email:'changed@example.test'};
  else if(name.startsWith('functions/v1/'))json={ok:true};
  await route.fulfill({headers:{'X-Gerami-Subject':ID,'Cache-Control':'private, no-store'},json});
@@ -67,6 +68,10 @@ try{
  holdStartup=false;resumeStartup();await page.locator('#appRoot').waitFor({state:'visible',timeout:25000});
  const state=await page.evaluate(()=>({id:window.IntMedBackend.session().user.id,token:window.IntMedBackend.session().access_token,legacy:sessionStorage.getItem('intmed_supabase_session'),saved:localStorage.getItem('intmed_supabase_session')}));
  assert.deepEqual(state,{id:ID,token:undefined,legacy:null,saved:null});
+ await page.evaluate(async()=>{const state=await window.IntMedBackend.loadLegacyState();state.users[window.IntMedBackend.session().user.id].itemState['classroom-note:synthetic:lesson']={text:'Private note',updatedAt:'2026-12-08T07:00:00Z'};await window.IntMedBackend.saveLegacyState(state);});
+ const delta=calls.find(c=>c.path==='rest/v1/rpc/merge_intmed_study_delta'&&JSON.parse(c.body).p_changes.some(x=>x.key==='classroom-note:synthetic:lesson'));
+ assert.ok(delta,'Hosted study saves use the reviewed atomic delta RPC');assert.equal(delta.method,'POST');assert.equal(delta.headers['x-gerami-expected-subject'],ID);assert.equal(delta.headers.authorization,undefined);assert(Buffer.byteLength(delta.body)<2048,'Small notes do not resend lesson payloads');assert.equal(Object.hasOwn(JSON.parse(delta.body),'user_id'),false,'The database determines the authenticated owner');
+
  await page.evaluate(()=>window.INTMED_SHARED_AUTH.request('/rest/v1/study_state?user_id=eq.00000000-0000-4000-8000-000000000001&updated_at=eq.2026-01-01T12%3A30%3A00Z',{method:'PATCH',body:'{}'}));
  const write=calls.find(c=>c.path==='rest/v1/study_state'&&c.method==='PATCH');assert.equal(write.headers['x-gerami-expected-subject'],ID);assert.equal(write.headers.authorization,undefined);
  logoutFails=true;

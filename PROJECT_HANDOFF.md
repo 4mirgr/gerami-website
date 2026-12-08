@@ -1,3 +1,30 @@
+## IntMed small study saves and selectable curricula · 2026-12-08
+
+The IntMed source pin is `593e7d9e9a645030ecf823d55b63475b0bf1aac5`. The old
+client reread and uploaded the multi-megabyte private state for each small edit.
+Owner-bound atomic deltas now preserve existing lesson bytes, first answers,
+newer notes and independent highlights. Operation receipts prevent replayed
+activity increments after an ambiguous response. Apply the tested
+`study_state_delta.sql` migration before activating this pin. The bridge adds
+only the exact reviewed RPC and retains cookie, subject, approval and RLS checks.
+Hosted browser coverage verifies a tiny actual backend mutation through the
+shared-account adapter without exposing tokens.
+
+Education lists the existing taxonomy with real owner-local lesson readiness,
+multiple lessons per topic, Workshop media/algorithm links and independent
+selection-based plans. General and toxicology are excluded. Curriculum templates
+are undated; calendars and personal schedules require explicit user selection.
+The existing nephrology exam plan remains the default. Clinical packs and full
+PDF provenance stay in the confirmed owner's private bucket as authored drafts,
+with complete FA/EN display overlays; they are not public medical approval.
+Existing source sessions, frozen attempts, notes and other accounts are preserved.
+
+Required release evidence: full exact-source CI including real PostgreSQL delta
+semantics/rollback, root browser and fresh combined build, successful Cloudflare
+production, and owner-bound additive private readback. The release tag records
+actual completion; this handoff entry alone is not deployment evidence.
+All other application pins remain unchanged.
+
 ## Recorded Echo volume and reliable clinical playback · 2026-12-08
 
 The Echo mount pins `4b256205f7655b0b25e80d2ee6715c6a45e1770d`. Its recorded-window practice and ten-study library include six additional CardioNetworks cines. The independent volume viewer reslices eight captured phases of one CC0 left-ventricular acquisition, with a physical depth scale and illustrative playback timing. The media allowlist verifies the eight on-demand grayscale atlases, their hashes and source, alongside the 32 cine, poster and GIF assets. The volume is 2,350,085 bytes in total. The first phase is available independently.

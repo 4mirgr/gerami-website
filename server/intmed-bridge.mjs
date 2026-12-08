@@ -8,7 +8,7 @@ const TABLES=new Map([
  ['tickets',new Set(['GET','POST'])],['intmed_conversations',new Set(['GET'])],
  ['intmed_recovery_tickets',new Set(['GET','PATCH'])]
 ]);
-const RPCS=new Set(['set_intmed_user_approval','delete_intmed_user','update_intmed_username','send_intmed_message','mark_intmed_conversation_read']);
+const RPCS=new Set(['set_intmed_user_approval','delete_intmed_user','update_intmed_username','send_intmed_message','mark_intmed_conversation_read','merge_intmed_study_delta']);
 const FUNCTIONS=new Set(['intmed-admin-user','intmed-newsletter','intmed-study-event','intmed-signup-notify','intmed-telegram-bot','intmed-content-review','intmed-recovery']);
 const PRIVATE={'Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex,nofollow'};
 const json=(value,status=200,subject)=>Response.json(value,{status,headers:{...PRIVATE,...(subject?{'X-Gerami-Subject':subject}:{})}});

@@ -1,3 +1,12 @@
+## IntMed Education and study-sync release · 2026-12-08
+
+- [x] Add an owner-bound atomic study delta and idempotent retry contract.
+- [x] Test preservation of multi-megabyte lesson bytes, locked answers and newer notes.
+- [x] Add the multi-lesson topic catalogue and reference-only independent plans.
+- [x] Preserve the default nephrology exam plan and other application pins.
+- [ ] Qualify the exact source/root CI, apply the tested SQL migration, verify Pages production and owner-private curriculum readback. The annotated release tag records actual completion.
+- [ ] Complete direct primary-text verification where the owner supplies the listed full Harrison chapters. Existing lessons remain available; subscription access is not inferred.
+
 - [x] ده فیلم واقعی اکو، تمرین پروب و برش پیوسته در هشت فاز ثبت‌شده اضافه شد. مسیر محافظت‌شده فیلم به درخواست بخشی از فایل پاسخ می‌دهد. رسید دامنه در `release/echo-recorded-volume-2026-12-08` ثبت می‌شود.
 - [x] نمایش فیلم‌های واقعی اکو، مقایسه با مدل، قلم محلی وزیرمتن و ورود در مرورگرهای قدیمی برای انتشار آماده شد. رسید دامنه پس از بررسی در `release/echo-clinical-display-2026-12-02` ثبت می‌شود.
 - [x] نمایش مبحث‌های تکمیلی خصوصی با جدول، تصویر PNG محدود و فارسی/انگلیسی آماده شد؛ محتوای جدید ادم، نفروتیک و آسیت به برنامه آزمون یا انتشار عمومی پزشکی اضافه نمی‌شود. رسید انتشار و ثبت خصوصی در برچسب `release/edema-reference-2026-11-30` ثبت می‌شود.

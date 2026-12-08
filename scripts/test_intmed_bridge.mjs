@@ -30,3 +30,11 @@ test('email updates reject role/metadata/password smuggling before forwarding',(
 
 test('revoked website sessions cannot reach IntMed state even with an approved profile',()=>run({revoked:true},async f=>{assert.equal((await handleIntmedBridge(req('rest/v1/study_state'))).status,401);assert.ok(!f.calls.some(c=>c.url.includes('/study_state')));}));
 test('unexpected upstream credential-shaped responses fail closed',()=>run({unsafe:true},async()=>{const r=await handleIntmedBridge(req('rest/v1/study_state'));assert.equal(r.status,502);assert.ok(!(await r.text()).includes('unexpected-provider-token'));}));
+
+test('approved delta saves preserve account binding and proxy only the reviewed RPC',()=>run({},async f=>{
+ const payload=JSON.stringify({p_operation_id:'00000000-0000-4000-8000-000000000003',p_changes:[{section:'itemState',key:'note:topic',deleted:false,value:{text:'new note'}}],p_login_log:[]});
+ const r=await handleIntmedBridge(req('rest/v1/rpc/merge_intmed_study_delta',{method:'POST',headers:{Origin:'https://example.test','Content-Type':'application/json'},body:payload}));
+ assert.equal(r.status,200);const call=f.calls.find(c=>c.url.includes('/rpc/merge_intmed_study_delta'));assert.ok(call);assert.equal(call.options.body,payload);assert.equal(call.options.headers.Authorization,'Bearer valid.token.value');
+ assert.equal((await handleIntmedBridge(req('rest/v1/rpc/merge_intmed_study_delta'))).status,404);
+ assert.equal((await handleIntmedBridge(req('rest/v1/rpc/merge_intmed_study_delta_admin',{method:'POST',headers:{Origin:'https://example.test','Content-Type':'application/json'},body:payload}))).status,404);
+}));
