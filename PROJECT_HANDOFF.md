@@ -216,6 +216,12 @@ exact-source and root gates before merge. Preserve the concurrent AUS consent re
 Deployment is not confirmed until a release receipt records the exact commit and
 Cloudflare deployment after public checks.
 
+## AUS Gmail and LinkedIn job discovery · 2026-12-08 UTC
+
+The independent AUS release adds an owner-scoped LinkedIn alert filter before mail pagination and a shortcut from LinkedIn career tools to All Leads. Gmail digest parsing preserves a newer canonical alert during archive reads and retains eligible Australian city and state values printed next to an individual job. The private queue keeps advancing when a writing context or an individual input is temporarily unavailable.
+
+Research follows reviewed employer careers links within the existing request budget. A first-party invitation to express interest in future opportunities remains an enquiry. The Ausdocs reader now uses the publisher's visible GP expression-of-interest text and careers contact. Network and sponsorship evidence remains subject to each source's scope. Live release evidence belongs in the annotated release tag.
+
 ## AUS correspondence preference and preparation recovery · 2026-12-02 UTC
 
 The 12:05 Tehran report is consistent with live 502 and 504 responses for the AUS opportunity list and Worker resource-limit events, while the D1 storage remained readable. The release reduces duplicate list processing, falls back to smaller same-page reads at the gateway boundary, and reports the HTTP error separately from an empty successful list. Source health can refresh independently.
