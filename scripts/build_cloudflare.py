@@ -199,6 +199,14 @@ def validate_static_app(name, source):
     )
     if result.returncode:
         raise RuntimeError(f'{name} validation failed:\n' + result.stdout[-4000:])
+    if name == 'ventilator':
+        contract = subprocess.run(
+            ['node', 'scripts/test_offline_lease.mjs', str(source)], cwd=ROOT, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+        if contract.returncode:
+            raise RuntimeError('Ventilator signed offline lease contract failed:\n' + contract.stdout[-4000:])
+        print('PASS ventilator signed offline lease contract', flush=True)
     if git(source, 'status', '--porcelain', '--untracked-files=all'):
         raise RuntimeError(f'{name} validation modified the checkout; refusing to publish')
     print(f'PASS {name}: ' + ' '.join(STATIC_APP_CHECK), flush=True)

@@ -33,6 +33,22 @@ try{
  assert.equal((await db.query("select approved from public.profiles where email='member@example.test'")).rows[0].approved,false);
  await db.exec(`insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values('00000000-0000-4000-8000-000000000005','education@example.test',now(),'{"app":"intmed","username":"education","fullName":"Education","degree":"سایر"}');`);
  assert.equal((await db.query("select approved from public.profiles where email='education@example.test'")).rows[0].approved,true);
+ const offlineMigration=(await readFile(new URL('../backend/shared-auth/20261129_ventilator_offline_entitlements.sql',import.meta.url),'utf8'))
+  .replaceAll('f7f97503-e666-4f33-af32-1fe756aa4810',owner);
+ await db.exec(offlineMigration);
+ await runAs(owner);
+ let grants=(await db.query("select user_id,product_id,scope,active,expires_at from public.gerami_education_entitlements")).rows;
+ assert.deepEqual(grants.map(row=>[row.user_id,row.product_id,row.scope,row.active]),[[owner,'ventilator','full',true]]);
+ await runAs(user);
+ grants=(await db.query("select user_id,product_id,scope,active,expires_at from public.gerami_education_entitlements")).rows;
+ assert.equal(grants.length,0,'Another account cannot read the owner grant');
+ await assert.rejects(db.exec(`update public.gerami_education_entitlements set scope='full' where user_id='${owner}'`),/permission denied/);
+ await assert.rejects(db.exec(`insert into public.gerami_education_entitlements(user_id,product_id,scope,source) values('${user}','ventilator','full','manual')`),/permission denied/);
+ await db.exec(`reset role; update public.gerami_accounts set role='user' where user_id='${owner}'; update public.gerami_accounts set role='admin' where user_id='${user}';`);
+ await runAs(user);
+ assert.equal((await db.query("select user_id,product_id,scope,active,expires_at from public.gerami_education_entitlements")).rows.length,0,'New website admin does not inherit paid access');
+ await runAs(owner);
+ assert.equal((await db.query("select scope from public.gerami_education_entitlements")).rows[0].scope,'full','Owner grant remains bound to Auth UUID');
  await db.exec('set role anon');await assert.rejects(db.query('select public.gerami_account()'),/permission denied/);
  console.log('PASS PostgreSQL roles: self-read only, no client role mutation, live secretary changes, revoked session denied, stable owner UUID, Google signup repair and unchanged IntMed approval.');
 }finally{await db.close();}
