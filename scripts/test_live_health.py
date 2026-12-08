@@ -38,6 +38,15 @@ class LiveHealth(unittest.TestCase):
         with patch('live_health.urlopen', return_value=self.response(b'<script src="/aus/assets/app.js"></script>')):
             self.assertEqual(probe(('/aus/', CHECKS['/aus/'])), 'PASS production: /aus/')
 
+    def test_spirometry_document_and_module_require_course_markers(self):
+        for path in ('/respiratory/spirometry/', '/respiratory/spirometry/app.mjs'):
+            with self.subTest(path=path):
+                with patch('live_health.urlopen', return_value=self.response(CHECKS[path])):
+                    self.assertEqual(probe((path, CHECKS[path])), 'PASS production: ' + path)
+                with patch('live_health.urlopen', return_value=self.response(b'<html>Unexpected content</html>')):
+                    with self.assertRaises(RuntimeError):
+                        probe((path, CHECKS[path]))
+
     def test_admin_health_accepts_only_the_local_login_gate(self):
         redirect=HTTPError('https://drgerami-md.ir/admin/',302,'redirect',{'Location':'/pages/account.html?next=%2Fadmin%2F'},BytesIO())
         with patch('live_health.build_opener') as opener:

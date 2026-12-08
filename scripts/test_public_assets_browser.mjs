@@ -87,6 +87,15 @@ try{
   assert.equal(await spirometry.locator('html').getAttribute('lang'),'fa');
   assert.equal(await spirometry.locator('html').getAttribute('dir'),'rtl');
   assert.equal(spirometry.url(),chapterUrl);
+  const secondTab=await spirometry.context().newPage();
+  try{
+   const courseUrl=origin+'/respiratory/spirometry/#course';
+   await secondTab.goto(courseUrl);
+   await secondTab.locator('progress[value="0"]').waitFor();
+   await spirometry.goto(courseUrl+'/volumes');
+   await spirometry.locator('#lesson-quiz [data-answer="1"]').click();
+   await secondTab.locator('progress[value="1"]').waitFor();
+  }finally{await secondTab.close();}
   assert.deepEqual(appFailures,[]);
  }finally{await spirometry.close();}
  // Navigation must paint while every request after the HTML is still pending.

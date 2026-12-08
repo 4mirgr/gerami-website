@@ -15,6 +15,8 @@ CHECKS = {
     '/pages/account': b'id="account-forms"',
     '/api/cms/status': b'"configured":true',
     '/intmed/': b'<title>IntMed</title>',
+    '/respiratory/spirometry/': b'rel="canonical" href="https://drgerami-md.ir/respiratory/spirometry/"',
+    '/respiratory/spirometry/app.mjs': b"from './locale.mjs'",
     '/aus/': b'/aus/assets/',
     '/assets/fonts/Vazirmatn.woff2': b'wOF2',
 }
@@ -30,7 +32,7 @@ def probe(item):
     if path == '/sitemap.xml':
         namespace = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
         urls = [loc.text for loc in ElementTree.fromstring(body).findall(f'{namespace}url/{namespace}loc')]
-        required = {ORIGIN + path for path in ('/', '/pages/about', '/projects', '/pages/blog', '/topics/')}
+        required = {ORIGIN + path for path in ('/', '/pages/about', '/projects', '/pages/blog', '/topics/', '/respiratory/spirometry/')}
         if not required.issubset(urls) or len(urls) != len(set(urls)):
             raise RuntimeError('Missing canonical pages or duplicate URLs in the sitemap')
     return f'PASS production: {path}'
