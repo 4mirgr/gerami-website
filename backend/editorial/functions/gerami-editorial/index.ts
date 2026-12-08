@@ -1,5 +1,6 @@
 import {SITE,PROJECT,PROMPT,sha,stable,DraftCopyError,validateCopy,publicStyleIssues,sourceText,validImage,publicArticle,verifyOIDC,snapshotHash} from './core.mjs';
-import {clinicalEdition} from './clinical.mjs';
+import {clinicalEdition, prioritizeClinicalTopics} from './clinical.mjs';
+import {lookupClinicalGuidance} from './clinical-literature.mjs';
 import {createTelegramEditorial} from './telegram.mjs';
 import {createEditorialMedia} from './media.mjs';
 import {sourceTopic,sourceCategories} from './catalog.mjs';
@@ -70,18 +71,40 @@ async function generate(job){
  const ranked=await trends.ranked(eligible,history,job.day);
  if(!ranked.length)throw Error('no_topic');
  // Cover availability must never disqualify an otherwise eligible source.
- for(const choice of ranked){
+ let rejectedClinicalInputs=0;
+ const clinicalDeadline=audience==='professional' ? AbortSignal.timeout(85000) : null;
+ let literatureLookups=0, literatureDeadline;
+ async function findGuidance(publicTopic){
+  if(literatureLookups>=2 || clinicalDeadline.aborted || literatureDeadline?.aborted)return [];
+  literatureDeadline??=AbortSignal.any([clinicalDeadline,AbortSignal.timeout(9000)]);
+  literatureLookups++;
+  return lookupClinicalGuidance(publicTopic,{remote,signal:literatureDeadline}).catch(()=>[]);
+ }
+ for(const choice of audience==='professional'?prioritizeClinicalTopics(ranked):ranked){
   const {category,topic,m}=choice,destination=sourceTopic(topic.id);
-  const bytes=new Uint8Array(await(await remote(SITE+'/intmed/'+m.path)).arrayBuffer());
+  const readSignal=clinicalDeadline ? AbortSignal.any([clinicalDeadline,AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
+  const bytes=new Uint8Array(await(await remote(SITE+'/intmed/'+m.path,{signal:readSignal})).arrayBuffer());
   if(bytes.length!==m.bytes||await sha(bytes)!==m.sha256)throw Error('source_changed');
   const topicData=JSON.parse(new TextDecoder().decode(bytes));
-  const clinical=audience==='professional'?clinicalEdition(topicData,destination,history):null;
-  if(audience==='professional'&&!clinical)continue;
   let input;
   if(audience==='patients'){try{input=sourceText(topicData);}catch(e){if(e.message==='insufficient_source')continue;throw e;}}
-  const canonical=await(await remote(base+'content/'+category.id+'/'+topic.id+'/data.json')).json();
-  await jobPhase(job,'writing');
-  const generated=clinical?{copy:clinical.copy,model:'intmed-verbatim'}:await patientEdition(topic,canonical,input,history);
+  // The hash-verified published topic contains the lesson, per-item references and reference registry.
+  const canonical=audience==='professional'?topicData:await(await remote(base+'content/'+category.id+'/'+topic.id+'/data.json')).json();
+  let clinical,generated;
+  if(audience==='professional'){
+   let requested=false;
+   clinical=await clinicalEdition(topicData,destination,history,{findGuidance,generate:async(prompt,material)=>{
+    if(!requested)await jobPhase(job,'writing');
+    requested=true;const signal=AbortSignal.any([clinicalDeadline,AbortSignal.timeout(55000)]);
+    try{return await generateJSON(prompt,material,0.3,{maxOutputTokens:8192,signal});}
+    catch(e){if(signal.aborted)throw Error('provider_unavailable');throw e;}
+   }});
+   if(!clinical){if(requested && ++rejectedClinicalInputs>=2)throw Error('insufficient_source');continue;}
+   generated={copy:clinical.copy,model:providerModel()};
+  }else{
+   await jobPhase(job,'writing');
+   generated=await patientEdition(topic,canonical,input,history);
+  }
   const path=destination.root.fa+' / '+destination.child.fa;
   const baseSlug=(clinical?'clinical-':'health-')+job.day.replaceAll('-','')+'-'+topic.id;
   let suffix='';
@@ -89,7 +112,7 @@ async function generate(job){
   else if(job.slot_index>1)suffix='-s'+(job.slot_index+1);
   const slug=baseSlug.slice(0,80-suffix.length).replace(/-+$/,'')+suffix;
   const d={job_id:job.id,slug,content:generated.copy,category:path,topic:destination.child.id,image:'',cover_required:true,cover_selected:false,
-   source:{audience,reference:'Harrison 2025',taxonomy:{source_id:topic.id,root:destination.root.id,child:destination.child.id,path_fa:path},commit,build_id:manifest.buildId,topic_id:topic.id,category_id:category.id,sha256:m.sha256,source_note:canonical.sourceNote||'تطبیق ارجاع با مرجع در بازبینی پزشک انجام می‌شود.',sources:canonical.sources||[],model:generated.model,indirect:true,selection:{reason:choice.reason,...(choice.search?{search:choice.search}:{}),signal_count:choice.signal_count,cooldown:choice.cooldown},...(clinical?{excerpt:clinical.excerpt}:{})}};
+   source:{audience,reference:clinical?clinical.references[0].title:'Harrison 2025',taxonomy:{source_id:topic.id,root:destination.root.id,child:destination.child.id,path_fa:path},commit,build_id:manifest.buildId,topic_id:topic.id,category_id:category.id,sha256:m.sha256,source_note:canonical.sourceNote||'تطبیق ارجاع با مرجع در بازبینی پزشک انجام می‌شود.',sources:canonical.sources||[],model:generated.model,indirect:true,selection:{reason:choice.reason,...(choice.search?{search:choice.search}:{}),signal_count:choice.signal_count,cooldown:choice.cooldown},...(clinical?{excerpt:clinical.excerpt,clinical_references:clinical.references,clinical_support:clinical.support,clinical_format:'bedside-review-v1'}:{})}};
   d.snapshot_hash=await snapshot(d);
   await jobPhase(job,'saving');
   return (await db('gerami_editorial_drafts',d))[0];
@@ -97,10 +120,10 @@ async function generate(job){
  throw Error('insufficient_source');
 }
 function providerModel(){return Deno.env.get('INTMED_GEMINI_MODEL')||'gemini-3.1-flash-lite';}
-async function generateJSON(prompt,material,temperature,{schema,signal=AbortSignal.timeout(55000),model=providerModel()}={}){
+async function generateJSON(prompt,material,temperature,{schema,signal=AbortSignal.timeout(55000),model=providerModel(),maxOutputTokens=5000}={}){
  const apiKey=Deno.env.get('GEMINI_API_KEY');
  if(!apiKey||!/^[a-z0-9.-]{1,80}$/.test(model))throw Error('provider_unavailable');
- const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},body:JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts:[{text:JSON.stringify(material)}]}],generationConfig:{temperature,maxOutputTokens:5000,responseMimeType:'application/json',...(schema?{responseSchema:schema}:{})}}),signal});
+ const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},body:JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts:[{text:JSON.stringify(material)}]}],generationConfig:{temperature,maxOutputTokens,responseMimeType:'application/json',...(schema?{responseSchema:schema}:{})}}),signal});
  if(!response.ok){
   if(schema&&[401,403].includes(response.status))throw Error('translation_access_denied');
   throw Error(response.status===429?'provider_quota':'provider_unavailable');
@@ -135,13 +158,15 @@ async function alternateModel(primary,signal){
 }
 
 async function translateApproved(source){
- const deadline=AbortSignal.timeout(55000);
+ const extended=source.audience==='professional'&&source.paragraphs.join('\n\n').length>2900;
+ const deadline=AbortSignal.timeout(extended?85000:55000);
  let model=providerModel(),prompt=ENGLISH_PROMPT;
  let usedCorrection=false,usedAlternate=false;
  for(;;){
   try{
-   const signal=AbortSignal.any([deadline,AbortSignal.timeout(usedAlternate||usedCorrection?18000:22000)]);
-   const response=await generateJSON(prompt,source,0,{schema:ENGLISH_SCHEMA,signal,model});
+   const attemptMs=extended?38000:usedAlternate||usedCorrection?18000:22000;
+   const signal=AbortSignal.any([deadline,AbortSignal.timeout(attemptMs)]);
+   const response=await generateJSON(prompt,source,0,{schema:ENGLISH_SCHEMA,signal,model,maxOutputTokens:extended?8192:5000});
    return {fields:validateEnglish(source,response),model};
   }catch(e){
    if(e.message==='translation_review_required')throw e;
@@ -207,10 +232,17 @@ async function jobRun(job){
   await db(jobPath(job),{status:'complete',phase:'complete',error_code:null,updated_at:new Date().toISOString()},'PATCH');
  }catch(e){await db(jobPath(job),{status:e.message==='provider_quota'?'waiting_provider':'error',phase:null,error_code:safeError(e),next_attempt_at:new Date(Date.now()+900000).toISOString(),updated_at:new Date().toISOString()},'PATCH');}
 }
+function coverCredit(provenance){
+ const source=provenance?.source;
+ if(typeof source!=='string')return {};
+ if(/^https:\/\/commons\.wikimedia\.org\/\?curid=\d+$/.test(source))return {credit:{title:'Wikimedia Commons',url:source}};
+ if(/^https:\/\/wellcomecollection\.org\/works\/[a-z0-9]{8}$/.test(source))return {credit:{title:'Wellcome Collection',url:source}};
+ return {};
+}
 async function draftCovers(d){
  const options=await media.options(d,{includeBoth:true});
  const signed=await Promise.all(options.map(async o=>({
-  id:o.id,label:o.label,selected:d.cover_selected&&o.id===d.selected_cover_id,preview:await preview(o)
+  id:o.id,label:o.label,selected:d.cover_selected&&o.id===d.selected_cover_id,preview:await preview(o),...coverCredit(o.provenance)
  })));
  const selected=signed.find(o=>o.selected);
  return {options:signed,preview:selected?.preview??(d.cover_required&&!d.cover_selected&&!d.media_path?null:await preview(d))};
@@ -361,6 +393,11 @@ Deno.serve(async req=>{
    return reply(result);
   }
   if(action==='covers'){
+   if(body.discover===true){
+    if(d.status!=='draft'||d.cover_selected)throw Error('draft_locked');
+    const updated=await media.ensure(d,{force:true});
+    return reply({revision:updated.revision});
+   }
    // Older drafts used a site illustration until their first pair was prepared.
    const legacyCover=d.status==='draft'&&!d.cover_pack&&d.image&&!d.cover_selected;
    const current=legacyCover?await media.ensure(d):d;
@@ -372,7 +409,7 @@ Deno.serve(async req=>{
   if(action==='edit'||action==='image'){
    let next={...d};
    if(action==='edit'){
-    try{next.content=validateCopy(body.content);}catch(error){
+    try{next.content=validateCopy(body.content,d.source?.audience);}catch(error){
      if(error instanceof DraftCopyError){
       console.info('editorial_edit_validation',error.message);
       return reply({error:error.message},422);

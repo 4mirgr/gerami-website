@@ -19,6 +19,10 @@ try{
   if(action==='schedule')return r.fulfill({json:{next_generation_at:'2026-11-26T05:30:00Z',jobs:manualPhase?[{id:manualId,draft_id:manualReady?'00000000-0000-4000-8000-000000000003':null,day:'2026-11-26',audience:'patients',kind:'manual',status:manualPhase==='complete'?'complete':'processing',phase:manualPhase,scheduled_at:'2026-11-25T21:30:00Z'}]:[],settings:{enabled:true,hour:9,daily_count:dailyCount,categories:['cardio']}}});
   if(action==='settings'){dailyCount=body.daily_count;return r.fulfill({json:{ok:true}});}
   if(action==='run')return r.fulfill({json:{queued:true,job_id:manualId}});
+  if(action==='covers'&&body.discover){
+   if(!draft.options.length)return r.fulfill({status:503,json:{error:'image_options_pending'}});
+   draft.revision++;return r.fulfill({json:{revision:draft.revision}});
+  }
   if(action==='covers')return r.fulfill({json:{options:body.id===clinician.id?clinician.options:draft.options}});
   if(action==='image'){
    draft.options=[{id:null,label:'تصویر انتخابی پزشک',selected:true,preview:'data:image/jpeg;base64,'+body.base64},{id:'unavailable',label:'تصویر پیشنهادشده',preview:'data:image/jpeg;base64,AAAA'}];
@@ -159,6 +163,18 @@ try{
  const imageUrl='https://images.example.org/cover.jpg';
  const source=card.getByLabel('لینک مستقیم تصویر');
  const useLink=card.getByRole('button',{name:'ذخیره تصویر از لینک'});
+ const findCovers=card.getByRole('button',{name:'جست‌وجوی دو تصویر تازه'});
+ assert(!calls.some(c=>c.action==='covers'&&c.body.discover),'Opening the gallery must not regenerate covers');
+ await source.fill(imageUrl);await findCovers.click();
+ await card.locator('.edition-message[data-error=true]').filter({hasText:'دو تصویر متفاوت و مرتبط پیدا نشد'}).waitFor();
+ assert.equal(await source.inputValue(),imageUrl);
+ assert.deepEqual(calls.filter(c=>c.action==='covers'&&c.body.discover).at(-1).body,{id:draft.id,revision:draft.revision,discover:true});
+ draft.options=structuredClone(staleDraft.options).map(o=>({...o,selected:false}));
+ draft.options[0].credit={title:'Wellcome Collection',url:'https://wellcomecollection.org/works/abc12345'};
+ await findCovers.click();await card.getByText('دو پیشنهاد تازه آماده است.',{exact:true}).waitFor();
+ assert.equal(await source.inputValue(),imageUrl);
+ assert.equal(await card.getByRole('button',{name:'انتخاب تصویر',exact:true}).count(),2);
+ assert.equal(await card.getByRole('link',{name:'Wellcome Collection'}).getAttribute('href'),draft.options[0].credit.url);
  await source.fill('file:///private.jpg');await useLink.click();
  await card.getByText('لینک مستقیم تصویر را با https وارد کنید.').waitFor();
  assert.equal(calls.filter(c=>c.action==='image').length,0);
@@ -169,6 +185,7 @@ try{
  await page.route(imageUrl,route=>route.fulfill({contentType:'image/jpeg',headers:{'Access-Control-Allow-Origin':'*'},body:bytes}));
  await useLink.click();await card.getByText('تصویر شاخص ذخیره شد.',{exact:true}).waitFor();
  await page.waitForFunction(()=>!document.querySelector('.edition-publish').disabled);
+ assert.equal(await findCovers.count(),0,'A selected custom cover cannot be silently replaced');
  const imported=calls.filter(c=>c.action==='image').at(-1).body;
  assert.equal(imported.id,draft.id);assert.equal(imported.mime,'image/jpeg');assert.match(imported.base64,/^\/9j\//);
  assert(!JSON.stringify(imported).includes(imageUrl));

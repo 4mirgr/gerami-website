@@ -1,9 +1,13 @@
-import {displayText} from '../js/site-model.mjs';
+import {displayText,safeLink} from '../js/site-model.mjs';
 import {createTehranPicker} from './tehran-calendar.mjs';
 import {createRequestMetrics,createHealthPanel} from './editorial-health.mjs';
 const requestMetrics=createRequestMetrics();
 /* Private server-backed drafts. Never copy this inbox into public SiteStore documents. */
-const messages={invalid_schedule:'تاریخ و ساعت آینده را به وقت تهران انتخاب کنید.',invalid_settings:'تعداد، ساعت و موضوعات برنامه را بررسی کنید.',cover_required:'یک تصویر برای همین نسخه انتخاب کنید.',image_options_pending:'تصویر تازه آماده نشده است. دوباره بررسی کنید.',stale_revision:'نسخه تغییر کرده است؛ فهرست را تازه کنید.',draft_locked:'این نسخه در حال انتشار است و فعلاً قابل ویرایش نیست.',provider_quota:'سهمیه سرویس تولید متن کافی نیست؛ پیش‌نویس‌های قبلی محفوظ‌اند.',sign_in_required:'دوباره با حساب مدیر وارد شوید.'};
+const messages={
+ insufficient_source:'برای این موضوع شواهد کافی برای نوشتن مطلب پیدا نشد.',
+ copy_style_review_required:'متن تولیدشده معیارهای نگارش و استناد را نداشت. می‌توانید پیشنهاد تازه‌ای بسازید.',
+ no_topic:'در شاخه‌های انتخاب‌شده مبحث آماده‌ای پیدا نشد.',
+ invalid_schedule:'تاریخ و ساعت آینده را به وقت تهران انتخاب کنید.',invalid_settings:'تعداد، ساعت و موضوعات برنامه را بررسی کنید.',cover_required:'یک تصویر برای همین نسخه انتخاب کنید.',image_options_pending:'دو تصویر متفاوت و مرتبط پیدا نشد. می‌توانید دوباره جست‌وجو کنید، لینک تصویر بدهید یا عکس دلخواهتان را بارگذاری کنید.',stale_revision:'نسخه تغییر کرده است؛ فهرست را تازه کنید.',draft_locked:'این نسخه در حال انتشار است و فعلاً قابل ویرایش نیست.',provider_quota:'سهمیه سرویس تولید متن کافی نیست؛ پیش‌نویس‌های قبلی محفوظ‌اند.',sign_in_required:'دوباره با حساب مدیر وارد شوید.'};
 const copyErrors={
  invalid_text_title:['title','عنوان باید ۱ تا ۱۴۰ نویسه باشد و علامت‌های < و > نداشته باشد.'],
  invalid_text_summary:['summary','خلاصه باید ۱ تا ۲۴۰ نویسه باشد و علامت‌های < و > نداشته باشد.'],
@@ -16,7 +20,13 @@ const copyErrors={
  invalid_tags:['tags','۲ تا ۸ هشتگ متفاوت وارد کنید و آن‌ها را با ویرگول جدا کنید.'],
  invalid_tag:['tags','هر هشتگ باید حداکثر ۴۵ نویسه باشد. از حروف، عدد، فاصله، زیرخط یا خط تیره استفاده کنید.']
 };
-async function api(action,data={}){
+const professionalCopyErrors={
+ ...copyErrors,
+ invalid_text_paragraph:['body','هر پاراگراف باید ۷۰ تا ۱۶۰۰ نویسه باشد و علامت‌های < و > نداشته باشد.'],
+ paragraph_count:['body','متن ویژهٔ پزشکان را در ۳ تا ۱۰ پاراگراف بنویسید. بین پاراگراف‌ها یک خط خالی بگذارید.'],
+ body_length:['body','هر پاراگراف باید ۷۰ تا ۱۶۰۰ نویسه و کل متن حداکثر ۹۰۰۰ نویسه باشد.']
+};
+async function api(action,data={},audience){
  const started=performance.now();let status=0,requestId='';
  try{
  const r=await fetch('/api/editorial/'+action,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',referrerPolicy:'same-origin',signal:AbortSignal.timeout(24000),body:JSON.stringify(data)});
@@ -24,7 +34,7 @@ async function api(action,data={}){
  const v=await r.json();
  status=r.status;
  if(!r.ok){
-  const issue=copyErrors[v.error];
+  const issue=(audience==='professional'?professionalCopyErrors:copyErrors)[v.error];
   const error=new Error(issue?'ویرایش ذخیره نشد. '+issue[1]:messages[v.error]||'درخواست کامل نشد ('+(v.error||r.status)+').');
   if(issue)error.field=issue[0];
   throw error;
@@ -107,6 +117,13 @@ function edition(host,d){
  for(const paragraph of d.content.paragraphs)copy.append(el('p',paragraph));
  const info=el('div','','edition-meta');info.append(state,el('small',[date,'نسخه '+d.revision].filter(Boolean).join(' · ')));
  const read=el('details','','edition-read');read.append(el('summary','متن کامل'),copy);
+ const references=el('ul');
+ for(const ref of d.source?.clinical_references||[]){
+  if(!ref?.title||!ref.url?.startsWith('https://')||!safeLink(ref.url))continue;
+  const link=el('a',ref.title);link.href=ref.url;link.target='_blank';link.rel='noopener noreferrer';
+  const item=el('li');item.append(link);references.append(item);
+ }
+ if(references.childElementCount)read.append(el('strong','منابع بالینی'),references);
  const gallery=el('div','','edition-media');
  const tools=el('details','','edition-tools');tools.append(el('summary','ویرایش متن و تصویر'));
  const title=control(tools,'عنوان',d.content.title),body=control(tools,'متن',d.content.paragraphs.join('\n\n'),true);
@@ -165,10 +182,15 @@ function edition(host,d){
  const save=actionButton('ذخیره ویرایش',()=>run(async()=>{
   const hashtags=tags.value.split(/[,،\n]/).map(t=>t.trim()).filter(Boolean);
   const {draft}=await api('edit',{...meta,content:{title:title.value,paragraphs:body.value===initial[1]?d.content.paragraphs:body.value.split(/\n\s*\n/).map(t=>t.trim()).filter(Boolean),summary:summary.value,hashtags,
-   tags:tags.value===initial[3]&&Array.isArray(d.content.tags)?d.content.tags:hashtags.map(t=>t.replace(/^#/,'').replace(/_/g,' '))}});
+   tags:tags.value===initial[3]&&Array.isArray(d.content.tags)?d.content.tags:hashtags.map(t=>t.replace(/^#/,'').replace(/_/g,' '))}},audienceKey(d));
   await refresh('ویرایش ذخیره شد.',{draft});
  }));
  const send=actionButton('فرستادن نسخه ذخیره‌شده به تلگرام',()=>run(async()=>{await api('notify',meta);message.textContent='نسخه ذخیره‌شده به تلگرام ارسال شد.';}));
+ const findCovers=d.status==='draft'&&!d.cover_selected? actionButton('جست‌وجوی دو تصویر تازه',()=>run(async()=>{
+  message.textContent='در حال جست‌وجوی تصویر مرتبط با این مطلب…';
+  await api('covers',{...meta,discover:true});
+  await refresh('دو پیشنهاد تازه آماده است.',{preserve:true});
+ })):null;
  const hint=el('small','','edition-hint');
  function sync(){
   fields.forEach(f=>f.disabled=busy||!mutable);
@@ -176,6 +198,7 @@ function edition(host,d){
   upload.disabled=busy||!mutable||dirty();
   urlInput.disabled=upload.disabled;importImage.disabled=upload.disabled||!urlInput.value.trim();
   send.disabled=busy||dirty()||d.status!=='draft';
+  if(findCovers)findCovers.disabled=busy||dirty()||!!gallery.dataset.loading;
   publish.disabled=busy||!['draft','approved'].includes(d.status)||dirty()||!selectedVisible||!d.cover_selected;
   if(retry)retry.disabled=busy;
   if(reopen)reopen.disabled=busy;
@@ -226,7 +249,12 @@ function edition(host,d){
     const select=actionButton(o.selected?'تصویر انتخاب‌شده':'انتخاب تصویر',()=>run(async()=>{
      await api('choose',{...meta,candidate_id:o.id});await refresh('تصویر انتخاب شد.');
     }));select.disabled=true;select.dataset.choice=!o.selected&&o.id?'available':'selected';
-    figure.append(img,el('figcaption',o.label),select);gallery.append(figure);
+    const caption=el('figcaption',o.label);
+    if(o.credit?.title&&o.credit.url?.startsWith('https://')&&safeLink(o.credit.url)){
+     const link=el('a',o.credit.title);link.href=o.credit.url;link.target='_blank';link.rel='noopener noreferrer';
+     caption.append(' · ',link);
+    }
+    figure.append(img,caption,select);gallery.append(figure);
    }
    if(!options.length){if(v.preview){const img=el('img');img.src=v.preview;img.alt='تصویر ذخیره‌شده';gallery.append(img);}
     else {gallery.append(el('p','متن پیش‌نویس ذخیره شده است. تصویر پیشنهادی در دسترس نیست.'));custom.open=true;}}
@@ -273,6 +301,7 @@ function edition(host,d){
  if(retry)host.append(retry);
  if(reopen)host.append(reopen);
  host.append(message,summaryText,read,gallery);
+ if(findCovers)host.append(findCovers);
  if(mutable)host.append(custom,tools);
  if(d.status==='published'){
   const taxonomy=d.source?.taxonomy;

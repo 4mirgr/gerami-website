@@ -1,3 +1,17 @@
+## Physician editorial posts and clinical cover selection · 2026-12-08
+
+The automatic physician edition now builds a bedside case discussion from the pinned
+topic and traceable clinical evidence. If a section lacks clinical references, a
+short Europe PMC search can supply a topic-matched adult guideline recommendation.
+The editor records which evidence supports
+each paragraph, surfaces the clinical references for review and carries the longer
+text through editing, translation, Telegram and publication. Selection of clinical
+covers considers the subject of the draft, excludes site artwork and repeated
+pictures, and can be run again from an unselected draft. File upload and direct
+image import remain available. No database migration or rewrite of stored drafts
+is required. The release tag for the function and site is
+`release/clinical-editorial-covers-2026-12-08` after verification.
+
 ## IntMed small study saves and selectable curricula · 2026-12-08
 
 The IntMed source pin is `593e7d9e9a645030ecf823d55b63475b0bf1aac5`. The old

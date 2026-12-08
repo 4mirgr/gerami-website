@@ -7,10 +7,11 @@ export const stable=value=>JSON.stringify(value&&typeof value==='object'?(Array.
 export const snapshotHash=d=>sha(stable({content:d.content,topic:d.topic,category:d.category,image:d.image,media_path:d.media_path||null,source:d.source,selected_cover_id:d.selected_cover_id||null,cover_sha256:d.cover_sha256||null,cover_selected:!!d.cover_selected}));
 export class DraftCopyError extends Error {}
 export const clean=(v,max=1000,error='invalid_text')=>{if(typeof v!=='string'||!v.trim()||v.length>max||/[<>\u0000-\u0008]/.test(v))throw new DraftCopyError(error);return v.trim();};
-export function validateCopy(value){
+export function validateCopy(value,audience='patients'){
+ const professional=audience==='professional';
  const title=clean(value?.title,140,'invalid_text_title'),paragraphs=value.paragraphs;
- if(!Array.isArray(paragraphs)||paragraphs.length<3||paragraphs.length>5)throw new DraftCopyError('paragraph_count');
- const body=paragraphs.map(p=>clean(p,850,'invalid_text_paragraph'));if(body.join('\n\n').length>2900||body.some(p=>p.length<70))throw new DraftCopyError('body_length');
+ if(!Array.isArray(paragraphs)||paragraphs.length<3||paragraphs.length>(professional?10:5))throw new DraftCopyError('paragraph_count');
+ const body=paragraphs.map(p=>clean(p,professional?1600:850,'invalid_text_paragraph'));if(body.join('\n\n').length>(professional?9000:2900)||body.some(p=>p.length<70))throw new DraftCopyError('body_length');
  if(body.some(p=>/!\[/.test(p)))throw new DraftCopyError('inline_image_not_allowed');
  if(!/[\u0600-\u06ff]/.test(title+body.join('')))throw new DraftCopyError('persian_required');
  if(/به عنوان (?:یک )?(?:مدل|هوش مصنوعی)|در دنیای (?:امروز|پرتلاطم)|در این مقاله (?:قصد داریم|خواهیم پرداخت)/.test(body.join(' ')))throw new DraftCopyError('robotic_copy');
@@ -28,10 +29,22 @@ export function validateCopy(value){
  };
  return {title,paragraphs:body,summary:clean(value.summary,240,'invalid_text_summary'),tags:list(value.tags),hashtags:list(value.hashtags,true)};
 }
+export function editorialReferences(source){
+ const refs=source?.clinical_references;
+ if(refs===undefined&&!source?.clinical_format)return [{title:'Harrison 2025',url:'https://accessmedicine.mhmedical.com/'}];
+ if(!Array.isArray(refs)||!refs.length||refs.length>6)throw Error('invalid_clinical_references');
+ return refs.map(ref=>{
+  const title=clean(ref?.title,240,'invalid_clinical_references'),url=ref.url;
+  if(typeof url!=='string'||url.length>2000||!url.startsWith('https://')||/[\s\\\u0000-\u001f]/.test(url))throw Error('invalid_clinical_references');
+  const target=new URL(url);
+  if(!target.hostname||target.username||target.password)throw Error('invalid_clinical_references');
+  return {title,url};
+ });
+}
 export function publicArticle(draft){
  if(draft.cover_required&&(!draft.cover_selected||!draft.media_path||!draft.cover_sha256||!draft.image.includes(draft.cover_sha256)))throw Error('cover_required');
- const c=validateCopy(draft.content),taxonomy=draft.source?.topic_id?sourceTopic(draft.source.topic_id):null;
- const article={slug:draft.slug,status:'published',audience:draft.source?.audience??'patients',title_fa:c.title,title_en:'',body_fa:c.paragraphs.join('\n\n'),body_en:'',author:'دکتر امیرهوشنگ گرامی',category:draft.category,topic:draft.topic,image:draft.image,published_at:draft.publication_date||new Date().toISOString().slice(0,10),updated_at:draft.publication_date||new Date().toISOString().slice(0,10),sources:[{title:'Harrison 2025',url:'https://accessmedicine.mhmedical.com/'}],hashtags:c.hashtags,editorial_hash:draft.snapshot_hash};
+ const c=validateCopy(draft.content,draft.source?.audience),taxonomy=draft.source?.topic_id?sourceTopic(draft.source.topic_id):null;
+ const article={slug:draft.slug,status:'published',audience:draft.source?.audience??'patients',title_fa:c.title,title_en:'',body_fa:c.paragraphs.join('\n\n'),body_en:'',author:'دکتر امیرهوشنگ گرامی',category:draft.category,topic:draft.topic,image:draft.image,published_at:draft.publication_date||new Date().toISOString().slice(0,10),updated_at:draft.publication_date||new Date().toISOString().slice(0,10),sources:editorialReferences(draft.source),hashtags:c.hashtags,editorial_hash:draft.snapshot_hash};
  if(taxonomy){if(draft.topic!==taxonomy.child.id)throw Error('topic_mismatch');article.source_topic_id=taxonomy.source_id;article.topic_root=taxonomy.root.id;article.image_alt=draft.source.cover?.label||c.title;}
  if(draft.english_edition?.snapshot_hash===draft.snapshot_hash&&draft.english_edition?.fields){
   const f=draft.english_edition.fields;
