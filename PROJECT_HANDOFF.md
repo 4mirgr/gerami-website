@@ -1,3 +1,9 @@
+## Recorded Echo volume and reliable clinical playback · 2026-12-08
+
+The Echo mount pins `4b256205f7655b0b25e80d2ee6715c6a45e1770d`. Its recorded-window practice and ten-study library include six additional CardioNetworks cines. The independent volume viewer reslices eight captured phases of one CC0 left-ventricular acquisition, with a physical depth scale and illustrative playback timing. The media allowlist verifies the eight on-demand grayscale atlases, their hashes and source, alongside the 32 cine, poster and GIF assets. The volume is 2,350,085 bytes in total. The first phase is available independently.
+
+Pages may return a whole video to a byte-range GET. The authorized Echo middleware can now return the exact partial body to native players and preserve the original authorization and cache handling. The signed-in compiled-browser fixture uses this Pages behavior and checks actual decoding, recorded-volume pixels, source selection, protected ranges and logout. The production receipt is tracked in `release/echo-recorded-volume-2026-12-08`.
+
 ## Echo clinical display and browser compatibility · 2026-12-02
 
 Echo displays a real A4C recording on entry, with four licensed studies, optional aligned-view reference stills and an interactive acquisition model. The adapter verifies the reviewed WebM/MP4/poster pairs and two local static Vazirmatn fonts. Local Chromium 90 testing exercised the common account page and mounted app with synthetic credentials. Account request deadlines now also work on browsers lacking the native timeout method. The signed-in mount browser gate covers cine decoding, ranges, fonts, model controls and logout. The production receipt belongs in `release/echo-clinical-display-2026-12-02` after live verification.

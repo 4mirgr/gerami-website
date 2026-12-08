@@ -25,7 +25,7 @@
   },
   "echo": {
     "repository": "https://github.com/4mirgr/Echo.git",
-    "commit": "da4c3c2700f398e03849188759eb61b6bad847ed",
+    "commit": "4b256205f7655b0b25e80d2ee6715c6a45e1770d",
     "public_directory": "dist",
     "mount": "echo"
   }
