@@ -21,7 +21,8 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+const launchBrowser=()=>chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+let browser=await launchBrowser();
 try{
  const missing=await browser.newPage({viewport:{width:390,height:844}});
  try{
@@ -118,7 +119,11 @@ try{
    console.log('PASS first-response paint with every subresource pending: '+path);
   }finally{await Promise.all(held.map(release=>release()));await stalled.close();}
  }
- // Measure only this browser context; earlier isolated contexts have separate caches.
+ // Chromium shares its network-quality estimate across contexts. Requests
+ // intentionally stalled above can push it to 3G and expand native lazy-image
+ // prefetch. Measure a first visit in a fresh browser with the normal defaults.
+ await browser.close();
+ browser=await launchBrowser();
  hits.length=0;
  const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage(),errors=[],bad=[],jsonRequests=[],normalMirrors=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -143,6 +148,7 @@ try{
  const cards=await page.locator('img.post-cover').evaluateAll(es=>es.map(e=>({src:e.getAttribute('src'),width:e.naturalWidth})));
  assert.ok(cards.every(c=>!/^\/assets\/uploads\/editorial-/.test(c.src)),'listing cards must use bounded previews, not approved full-size originals');
  assert.ok(cards.filter(c=>c.src.startsWith('/assets/optimized/post-')&&c.width).every(c=>c.width<=480));
+ assert.equal(hits.some(p=>p.startsWith('/echo/')),false,'An anonymous homepage visit must not preload the protected workstation or its studies');
  assert.ok(cold.bytes<450000,'public homepage transfer budget: '+JSON.stringify(cold));
  assert.ok(cold.bytes+cold.navigationBytes<550000,'HTML and subresources together must stay within the public transfer budget');
  const sharedBefore=new Set(hits.filter(p=>/^\/assets\/(runtime|optimized)\//.test(p))),before=hits.length;
