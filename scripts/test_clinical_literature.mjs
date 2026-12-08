@@ -22,6 +22,9 @@ const [doc] = await lookupClinicalGuidance(topic,{remote:async(url, options)=>{
  return returned([base]);
 }});
 assert.deepEqual(doc,{id:'pubmed-99991', title:base.title, url:'https://pubmed.ncbi.nlm.nih.gov/99991/',statements:[statement+' '+exception]});
+const scope = 'Adults with a confirmed diagnosis of gout and normal kidney function.';
+const scoped = await lookup([{...base,abstractText:'ObjectiveTo evaluate clinical management.Population'+scope+'Evidence assessmentThe panel reviewed the evidence.Recommendation'+statement}]);
+assert.deepEqual(scoped[0].statements,[scope+' '+statement]);
 for (const patch of [
  {title:'Formal recommendations for lung cancer'}, {pubTypeList:{pubType:['Review','Journal Article']}},
  {abstractText:undefined}, {abstractText:'Methods: We reviewed the evidence and searched the databases.'},
