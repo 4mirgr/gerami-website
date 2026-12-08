@@ -962,7 +962,7 @@ Article sheets and the toolbar share their responsive outer width. Cover images 
 
 ## Prepared Workshop and scheduled Education (2026-12-08)
 
-IntMed source candidate `420016899be2adc938ecf1a646f43ebaeb47d2a8` moves owner-private reference material into prepared topic editions in Library & Workshop. Scheduled Education plans remain separate; existing notes, locked attempts and original sessions are preserved. The current edition supplies independent Persian prose and stable-ID English overlays. Earlier materials and study history remain explicitly accessible. All existing non-IntMed pins are preserved.
+IntMed source candidate `b8757092c15d50ea63b529fcdca7956e1a75f9af` moves owner-private reference material into prepared topic editions in Library & Workshop. Scheduled Education plans remain separate; existing notes, locked attempts and original sessions are preserved. The current edition supplies independent Persian prose and stable-ID English overlays. Earlier materials and study history remain explicitly accessible. All existing non-IntMed pins are preserved.
 
 The new adapter resolves only the active account bucket and never adds private lesson data to public assets. Private PNG figures stay private. Source audit metadata is separate from learner prose; image attribution is retained separately. The generator preserves all live version-8 safeguards and adds Workshop-first instructions. The earlier public editorial checkpoint corrects source-process narration in existing hematology/osteoporosis text without replacing canonical lesson IDs.
 
