@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from echo_frontend_adapter import prepare_source, validate_dist
+from echo_frontend_adapter import (CINE_FILES, VOLUME_FILES, VOLUME_MANIFEST, VOLUME_SOURCE,
+                                   prepare_source, validate_dist)
 
 
 class EchoFrontendAdapterTests(unittest.TestCase):
@@ -25,11 +27,7 @@ class EchoFrontendAdapterTests(unittest.TestCase):
         media = self.source / 'research/media'
         media.mkdir(parents=True)
         records = []
-        for name in ('a4c-normal.webm', 'plax-normal.webm', 'psax-papillary-normal.webm',
-                     'plax-color-mr.webm', 'a4c-real.gif', 'plax-color-mr.gif',
-                     'a4c-normal.mp4', 'plax-normal.mp4', 'psax-papillary-normal.mp4',
-                     'plax-color-mr.mp4', 'a4c-normal.jpg', 'plax-normal.jpg',
-                     'psax-papillary-normal.jpg', 'plax-color-mr.jpg'):
+        for name in (*CINE_FILES, 'a4c-real.gif', 'plax-color-mr.gif'):
             payload = ('media fixture ' + name).encode()
             (media / name).write_bytes(payload)
             records.append({'path': 'research/media/' + name, 'bytes': len(payload),
@@ -52,9 +50,20 @@ class EchoFrontendAdapterTests(unittest.TestCase):
         fonts.mkdir()
         for name in ('Vazirmatn.woff2', 'Vazirmatn-Regular.woff', 'Vazirmatn-Bold.woff', 'OFL.txt', 'README.md'):
             (fonts / name).write_text('font fixture')
+        volume = self.source / 'research/volume'
+        volume.mkdir()
+        atlases = []
+        for name in VOLUME_FILES:
+            data = name.encode()
+            (volume / name).write_bytes(data)
+            atlases.append({'file': name, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
+        self.volume_manifest = self.source / VOLUME_MANIFEST
+        self.volume_manifest.parent.mkdir(parents=True)
+        self.volume_manifest.write_text(json.dumps({**VOLUME_SOURCE, 'atlases': atlases}))
         (self.source / 'public').mkdir()
         (self.source / 'public/media').symlink_to('../research/media', target_is_directory=True)
         (self.source / 'public/fonts').symlink_to('../research/fonts', target_is_directory=True)
+        (self.source / 'public/volume').symlink_to('../research/volume', target_is_directory=True)
         self.work = self.root / 'work'
 
     def output_fixture(self):
@@ -64,6 +73,7 @@ class EchoFrontendAdapterTests(unittest.TestCase):
         import shutil
         shutil.copytree(self.source / 'research/media', dist / 'media')
         shutil.copytree(self.source / 'research/fonts', dist / 'fonts')
+        shutil.copytree(self.source / 'research/volume', dist / 'volume')
         (dist / 'assets').mkdir()
         (dist / 'assets/index-abcdefgh.js').write_text('console.log("fixture")')
         (dist / 'assets/index-abcdefgh.css').write_text('@font-face{src:url(/echo/fonts/Vazirmatn-Regular.woff)}@font-face{src:url(/echo/fonts/Vazirmatn-Bold.woff)}@font-face{src:url(/echo/fonts/Vazirmatn.woff2)}')
@@ -108,8 +118,10 @@ class EchoFrontendAdapterTests(unittest.TestCase):
         dist = self.output_fixture()
         report = validate_dist(dist, self.source)
         self.assertGreater(report['bytes'], 0)
+        self.assertEqual(report['volume_bytes'], sum(len(name.encode()) for name in VOLUME_FILES))
         for relative in ('media/a4c-normal.mp4', 'media/plax-normal.jpg',
-                         'fonts/Vazirmatn-Regular.woff', 'fonts/Vazirmatn-Bold.woff'):
+                         'fonts/Vazirmatn-Regular.woff', 'fonts/Vazirmatn-Bold.woff',
+                         'volume/vol-a-aw1-p00.jpg', 'volume/vol-a-aw1-p07.jpg'):
             self.assertEqual((dist / relative).read_bytes(), (self.source / 'research' / relative).read_bytes())
 
     def test_derivative_parent_must_be_the_corresponding_original_cine(self):
@@ -158,7 +170,8 @@ class EchoFrontendAdapterTests(unittest.TestCase):
 
     def test_reviewed_derivative_and_font_bytes_cannot_change(self):
         dist = self.output_fixture()
-        for relative in ('media/a4c-normal.mp4', 'media/a4c-normal.jpg', 'fonts/Vazirmatn-Bold.woff'):
+        for relative in ('media/a4c-normal.mp4', 'media/a4c-normal.jpg', 'fonts/Vazirmatn-Bold.woff',
+                         'volume/vol-a-aw1-p00.jpg'):
             with self.subTest(relative=relative):
                 published = dist / relative
                 original = published.read_bytes()
@@ -169,13 +182,49 @@ class EchoFrontendAdapterTests(unittest.TestCase):
 
     def test_unreviewed_mp4_poster_and_font_names_are_rejected(self):
         dist = self.output_fixture()
-        for relative in ('media/unreviewed.mp4', 'media/unreviewed.jpg', 'fonts/Unreviewed.woff'):
+        for relative in ('media/unreviewed.mp4', 'media/unreviewed.jpg', 'fonts/Unreviewed.woff',
+                         'volume/vol-a-aw1-p08.jpg', 'volume/vol_A_aw_1.raw'):
             with self.subTest(relative=relative):
                 extra = dist / relative
                 extra.write_bytes(b'not reviewed')
                 with self.assertRaisesRegex(ValueError, 'Unreviewed Echo output'):
                     validate_dist(dist, self.source)
                 extra.unlink()
+
+    def test_only_ordered_reviewed_volume_files_and_provenance_are_accepted(self):
+        manifest = json.loads(self.volume_manifest.read_text())
+        invalid = [
+            ({'license': 'CC-BY-NC-4.0'}, 'provenance'),
+            ({'sourceArchiveSha256': 'wrong'}, 'provenance'),
+            ({'atlases': manifest['atlases'][:-1]}, 'eight reviewed phases'),
+            ({'atlases': list(reversed(manifest['atlases']))}, 'eight reviewed phases'),
+        ]
+        for index, (changes, error) in enumerate(invalid):
+            with self.subTest(changes=changes):
+                self.volume_manifest.write_text(json.dumps({**manifest, **changes}))
+                with self.assertRaisesRegex(ValueError, error):
+                    prepare_source(self.source, self.root / str(index))
+        self.volume_manifest.write_text(json.dumps(manifest))
+        (self.source / 'research/volume' / VOLUME_FILES[0]).write_bytes(b'tampered')
+        with self.assertRaisesRegex(ValueError, 'volume phase integrity'):
+            prepare_source(self.source, self.work)
+
+    def test_volume_source_folder_cannot_include_other_research_material(self):
+        (self.source / 'research/volume/scan.mhd').write_text('unreviewed')
+        with self.assertRaisesRegex(ValueError, 'research directory differs'):
+            prepare_source(self.source, self.work)
+
+    def test_volume_has_separate_per_phase_and_whole_study_budgets(self):
+        dist = self.output_fixture()
+        with patch('echo_frontend_adapter.VOLUME_TARGET_BYTES', 1):
+            with self.assertWarnsRegex(UserWarning, 'above its .* target'):
+                validate_dist(dist, self.source)
+        with patch('echo_frontend_adapter.MAX_VOLUME_BYTES', 1):
+            with self.assertRaisesRegex(ValueError, 'volume study transfer budget'):
+                validate_dist(dist, self.source)
+        with patch('echo_frontend_adapter.MAX_PHASE_BYTES', 1):
+            with self.assertRaisesRegex(ValueError, 'volume phase transfer budget'):
+                validate_dist(dist, self.source)
 
     def test_artifact_verification_also_checks_source_manifest_integrity(self):
         dist = self.output_fixture()

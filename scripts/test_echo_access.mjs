@@ -100,6 +100,42 @@ async function policyChecks(){
  console.log('PASS Echo policy seam: current verified access, no role-derived purchases, explicit trusted future grants and unavailable resolver fails closed.');
 }
 
+async function cineRanges(){
+ const name='/echo/media/plax-normal.mp4',recording='0123456789abcdef';
+ const file=(length=true)=>new Response(recording,{headers:{'Content-Type':'video/mp4',
+  'ETag':'"revision-1"',...(length?{'Content-Length':String(recording.length)}:{})}});
+ for(const [range,expected,body] of [
+  ['bytes=0-1','0-1','01'],['bytes=5-11','5-11','56789ab'],['bytes=12-','12-15','cdef'],
+  ['bytes=-3','13-15','def'],['bytes=13-99','13-15','def'],['bytes=0-','0-15',recording],
+ ]){
+  for(const length of [true,false]){
+   const response=await invoke(name,{...authenticated,Range:range,'If-Range':'"revision-1"'},()=>file(length));
+   assert.equal(response.status,206);assert.equal(response.headers.get('Content-Range'),'bytes '+expected+'/16');
+   assert.equal(response.headers.get('Content-Length'),String(body.length));assert.equal(response.headers.get('Accept-Ranges'),'bytes');
+   assert.match(response.headers.get('Cache-Control'),/private, no-store/);assert.match(response.headers.get('Vary'),/Cookie/);
+   assert.equal(await response.text(),body);
+  }
+ }
+ for(const range of ['bytes=16-','bytes=-0']){
+  const response=await invoke(name,{...authenticated,Range:range},file);
+  assert.equal(response.status,416);assert.equal(response.headers.get('Content-Range'),'bytes */16');assert.equal(await response.text(),'');
+ }
+ for(const conditions of [{Range:'bytes=0-1','If-Range':'"old-revision"'},{Range:'bytes=0-1','If-Range':'W/"revision-1"'},{Range:'bytes=0-1,4-5'},{Range:'bytes=5-2'},{}]){
+  const response=await invoke(name,{...authenticated,...conditions},file);
+  assert.equal(response.status,200);assert.equal(await response.text(),recording);
+ }
+ let reads=0,cancelled=false;
+ const stream=new ReadableStream({
+  pull(controller){reads++;controller.enqueue(Uint8Array.from([0,1,2,3]));},
+  cancel(){cancelled=true;},
+ },{highWaterMark:0});
+ const probe=await invoke(name,{...authenticated,Range:'bytes=0-1'},()=>new Response(stream,{headers:{'Content-Type':'video/mp4','Content-Length':'16'}}));
+ assert.deepEqual([...new Uint8Array(await probe.arrayBuffer())],[0,1]);assert.equal(reads,1);assert(cancelled,'Stop the origin stream after a two-byte media probe');
+ const denied=await invoke(name,{Range:'bytes=0-1'},()=>{throw Error('Attempted to read private bytes before sign-in');});
+ assert.equal(denied.status,401);assert.equal(denied.headers.get('Content-Range'),null);
+ console.log('PASS Echo cine: full-file origin, two-byte probe, closed/open/suffix/read-through ranges, exact payloads, stale validators and protected delivery.');
+}
+
 async function browserChecks(){
  const {chromium}=await import('playwright');
  const root=new URL('../',import.meta.url).pathname;
@@ -157,6 +193,6 @@ async function browserChecks(){
 }
 
 try{
- await boundaryChecks();await policyChecks();
+ await boundaryChecks();await policyChecks();await cineRanges();
  if(process.argv.includes('--browser'))await browserChecks();
 }finally{globalThis.fetch=realFetch;}

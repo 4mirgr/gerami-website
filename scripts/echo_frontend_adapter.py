@@ -16,23 +16,39 @@ import shutil
 import subprocess
 import tempfile
 from urllib.parse import unquote, urljoin, urlsplit
+import warnings
 
 BASE = '/echo/'
 ROOT_FILES = ('package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts',
               'playwright.config.ts', 'index.html')
-MEDIA_FILES = ('a4c-normal.webm', 'plax-normal.webm', 'psax-papillary-normal.webm',
-               'plax-color-mr.webm', 'a4c-real.gif', 'plax-color-mr.gif',
-               'a4c-normal.mp4', 'plax-normal.mp4', 'psax-papillary-normal.mp4',
-               'plax-color-mr.mp4', 'a4c-normal.jpg', 'plax-normal.jpg',
-               'psax-papillary-normal.jpg', 'plax-color-mr.jpg',
-               'manifest.json', 'ATTRIBUTION.md', 'README.md')
+CINE_STEMS = (
+    'a4c-normal', 'plax-normal', 'psax-papillary-normal', 'plax-color-mr',
+    'a2c-normal', 'a3c-normal', 'a5c-normal', 'psax-apical-normal',
+    'subcostal-normal', 'suprasternal-normal',
+)
+CINE_FILES = tuple(f'{stem}.{ext}' for stem in CINE_STEMS for ext in ('webm', 'mp4', 'jpg'))
+MEDIA_FILES = (*CINE_FILES, 'a4c-real.gif', 'plax-color-mr.gif', 'manifest.json',
+               'ATTRIBUTION.md', 'README.md')
 FONT_FILES = ('Vazirmatn.woff2', 'Vazirmatn-Regular.woff', 'Vazirmatn-Bold.woff',
               'OFL.txt', 'README.md')
-PUBLIC_FILES = tuple('media/' + name for name in MEDIA_FILES) + tuple('fonts/' + name for name in FONT_FILES)
+VOLUME_FILES = tuple(f'vol-a-aw1-p{phase:02}.jpg' for phase in range(8))
+VOLUME_MANIFEST = 'docs/research/volume-assets.json'
+VOLUME_SOURCE = {
+    'source': 'https://doi.org/10.5281/zenodo.30999',
+    'sourceArchive': 'vol_A_aw_1.tar.gz',
+    'sourceArchiveSha256': '002c159c498e923c94c37828cf4554bb4c2e1a48b285f9630c06fea98f3797c2',
+    'license': 'CC0-1.0',
+}
+PUBLIC_GROUPS = {'media': MEDIA_FILES, 'fonts': FONT_FILES, 'volume': VOLUME_FILES}
+PUBLIC_FILES = tuple(f'{group}/{name}' for group, files in PUBLIC_GROUPS.items() for name in files)
 SOURCE_EXTENSIONS = {'.ts', '.tsx', '.css'}
 MAX_FILE_BYTES = 4 * 1024 * 1024
-MAX_TOTAL_BYTES = 8 * 1024 * 1024
+MAX_NON_VOLUME_BYTES = 8 * 1024 * 1024
 MAX_COMPILED_BYTES = 2 * 1024 * 1024
+# First phase 294,307 bytes, complete optional eight-phase study 2,350,085 bytes.
+MAX_PHASE_BYTES = 320 * 1024
+VOLUME_TARGET_BYTES = 2304 * 1024
+MAX_VOLUME_BYTES = 2432 * 1024
 CHECK_COMMANDS = (
     ('npm', 'run', 'lint'), ('npm', 'run', 'check'), ('npm', 'test'),
     ('npm', 'run', 'build', '--', '--base=' + BASE),
@@ -51,14 +67,32 @@ def _regular_file(path):
         raise ValueError(f'Echo missing reviewed file: {path.name}')
 
 
+def _source_volume_integrity(source):
+    manifest_path = source / VOLUME_MANIFEST
+    _regular_file(manifest_path)
+    manifest = json.loads(manifest_path.read_text())
+    if not isinstance(manifest, dict) or any(manifest.get(k) != v for k, v in VOLUME_SOURCE.items()):
+        raise ValueError('Echo volume provenance differs from the reviewed CC0 source')
+    atlases = manifest.get('atlases')
+    if (not isinstance(atlases, list) or not all(isinstance(atlas, dict) for atlas in atlases)
+            or tuple(atlas.get('file') for atlas in atlases) != VOLUME_FILES):
+        raise ValueError('Echo volume manifest must describe exactly the eight reviewed phases in order')
+    for atlas in atlases:
+        path = source / 'research' / 'volume' / atlas['file']
+        _regular_file(path)
+        if path.stat().st_size != atlas.get('bytes') or digest(path) != atlas.get('sha256'):
+            raise ValueError('Echo volume phase integrity differs from its manifest: ' + path.name)
+
+
 def _source_media_integrity(source):
+    _source_volume_integrity(source)
     manifest = json.loads((source / 'research/media/manifest.json').read_text())
     expected = {'research/media/' + name for name in MEDIA_FILES if name.endswith(('.webm', '.gif', '.mp4', '.jpg'))}
     assets = manifest.get('assets') if isinstance(manifest, dict) else None
     if (not isinstance(assets, list) or not all(isinstance(asset, dict) for asset in assets)
             or manifest.get('schema_version') != 2 or len(assets) != len(expected)
             or {asset.get('path') for asset in assets} != expected):
-        raise ValueError('Echo media manifest differs from the reviewed fourteen-asset collection')
+        raise ValueError('Echo media manifest differs from the reviewed asset collection')
     for asset in manifest['assets']:
         path = source / asset['path']
         _regular_file(path)
@@ -92,9 +126,10 @@ def prepare_source(source: Path, destination: Path) -> Path:
     if destination.exists() and any(destination.iterdir()):
         raise ValueError('Echo build copy must be empty')
     destination.mkdir(parents=True, exist_ok=True)
-    for name in ROOT_FILES:
+    for name in (*ROOT_FILES, VOLUME_MANIFEST):
         original = source / name
         _regular_file(original)
+        (destination / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(original, destination / name)
     for directory in ('src', 'tests'):
         original = source / directory
@@ -113,10 +148,10 @@ def prepare_source(source: Path, destination: Path) -> Path:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
     public = source / 'public'
-    if public.is_symlink() or not public.is_dir() or {p.name for p in public.iterdir()} != {'media', 'fonts'}:
-        raise ValueError('Echo public directory differs from the reviewed media/fonts links')
+    if public.is_symlink() or not public.is_dir() or {p.name for p in public.iterdir()} != set(PUBLIC_GROUPS):
+        raise ValueError('Echo public directory differs from the reviewed media, fonts and volume links')
     (destination / 'public').mkdir()
-    for name, files in (('media', MEDIA_FILES), ('fonts', FONT_FILES)):
+    for name, files in PUBLIC_GROUPS.items():
         folder = source / 'research' / name
         if folder.is_symlink() or not folder.is_dir() or {p.name for p in folder.iterdir()} != set(files):
             raise ValueError('Echo research directory differs from reviewed files: ' + name)
@@ -196,12 +231,12 @@ def validate_dist(output: Path, source: Path) -> dict:
     if not output.is_dir():
         raise ValueError('Echo build output is missing')
     _source_media_integrity(source)
-    total, compiled, names = 0, 0, set()
+    total, compiled, volume, names = 0, 0, 0, set()
     for path in sorted(output.rglob('*')):
         if path.is_symlink():
             raise ValueError('Echo output symlink is not allowed: ' + str(path.relative_to(output)))
         if path.is_dir():
-            if path.relative_to(output).as_posix() not in {'assets', 'fonts', 'media'}:
+            if path.relative_to(output).as_posix() not in {'assets', *PUBLIC_GROUPS}:
                 raise ValueError('Unreviewed Echo output directory: ' + str(path.relative_to(output)))
             continue
         relative = path.relative_to(output).as_posix()
@@ -214,13 +249,21 @@ def validate_dist(output: Path, source: Path) -> dict:
         total += size
         if relative.startswith('assets/'):
             compiled += size
+        if relative.startswith('volume/'):
+            if size > MAX_PHASE_BYTES:
+                raise ValueError('Echo volume phase transfer budget exceeded: ' + relative)
+            volume += size
     for required in ('index.html', *PUBLIC_FILES):
         if required not in names:
             raise ValueError('Echo missing reviewed output: ' + required)
     if compiled > MAX_COMPILED_BYTES:
         raise ValueError('Echo compiled transfer budget exceeded')
-    if total > MAX_TOTAL_BYTES:
-        raise ValueError('Echo total transfer budget exceeded')
+    if total - volume > MAX_NON_VOLUME_BYTES:
+        raise ValueError('Echo non-volume transfer budget exceeded')
+    if volume > MAX_VOLUME_BYTES:
+        raise ValueError('Echo volume study transfer budget exceeded')
+    if volume > VOLUME_TARGET_BYTES:
+        warnings.warn(f'Echo volume is {volume} bytes, above its {VOLUME_TARGET_BYTES}-byte target')
     for relative in PUBLIC_FILES:
         original = source / 'research' / relative
         _regular_file(original)
@@ -241,7 +284,7 @@ def validate_dist(output: Path, source: Path) -> dict:
             _local_asset(reference, parent, output)
     if not any(name.startswith('assets/') and name.endswith('.js') for name in names):
         raise ValueError('Echo compiled JavaScript is missing')
-    return {'files': len(names), 'bytes': total, 'compiled_bytes': compiled}
+    return {'files': len(names), 'bytes': total, 'compiled_bytes': compiled, 'volume_bytes': volume}
 
 
 def prepare_and_build(source: Path, output: Path) -> dict:

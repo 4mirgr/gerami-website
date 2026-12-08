@@ -49,18 +49,8 @@ const server=createServer(async(req,res)=>{
    if(file!==artifact&&!file.startsWith(artifact+path.sep))return new Response('missing',{status:404});
    try{if((await stat(file)).isDirectory())file=path.join(file,'index.html');}catch{}
    let bytes;try{bytes=await readFile(file);}catch{return new Response('missing',{status:404});}
-   const headers={'Content-Type':types[path.extname(file)]||'application/octet-stream','Accept-Ranges':'bytes'};
-   const range=request.headers.get('Range');
-   if(range){
-    const match=/^bytes=(\d+)-(\d*)$/.exec(range);
-    if(!match)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+bytes.length}});
-    const start=Number(match[1]),end=Math.min(bytes.length-1,match[2]?Number(match[2]):bytes.length-1);
-    if(start>end||start>=bytes.length)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+bytes.length}});
-    headers['Content-Range']=`bytes ${start}-${end}/${bytes.length}`;
-    bytes=bytes.subarray(start,end+1);headers['Content-Length']=String(bytes.length);
-    return new Response(request.method==='HEAD'?null:bytes,{status:206,headers});
-   }
-   headers['Content-Length']=String(bytes.length);
+   // Like Pages, this static origin returns a full 200 even to range requests.
+   const headers={'Content-Type':types[path.extname(file)]||'application/octet-stream','Content-Length':String(bytes.length)};
    return new Response(request.method==='HEAD'?null:bytes,{headers});
   };
   const response=pathname.startsWith('/api/account/')?await accountAPI({request}):await gate({request,env:{},next:assets});
@@ -112,7 +102,23 @@ try{
  assert.equal(firstFrame.paused,true,'Reduced-motion entry must retain the real first frame without autoplay');
  assert.equal(firstFrame.poster,'/echo/media/a4c-normal.jpg','The first-frame poster must stay within the protected mounted media');
  assert.match(firstFrame.source,/^\/echo\/media\/a4c-normal\.(?:webm|mp4)$/);
- assert(await page.getByLabel('Gain',{exact:true}).isDisabled(),'A real recording must not expose modeled acquisition controls');
+ assert.equal(await page.getByLabel('Gain',{exact:true}).count(),0,'The recorded-window exercise must not change measured cine intensity');
+ assert(await page.getByLabel('Rotation',{exact:true}).isEnabled(),'Learners can turn the probe to select a recorded window');
+ assert(!resources.some(r=>r.path.startsWith('/echo/volume/')),'The default screen must not request the 4D study');
+ await page.getByRole('button',{name:'برش از حجم واقعی',exact:true}).click();
+ const volumeCanvas=page.getByTestId('volume-canvas');
+ await volumeCanvas.scrollIntoViewIfNeeded();
+ await page.waitForFunction(()=>{
+  const c=document.querySelector('[data-testid="volume-canvas"]');
+  if(!c)return false;
+  const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+  let tissue=0;for(let i=0;i<data.length;i+=16)if(data[i]>35)tissue++;
+  return tissue>100;
+ });
+ const volumePhase=page.getByRole('slider',{name:'فاز ثبت‌شده'});
+ await volumePhase.fill('4');
+ assert.equal(await volumePhase.inputValue(),'4');
+ assert.equal(new Set(resources.filter(r=>r.path.startsWith('/echo/volume/')&&r.status===200).map(r=>r.path)).size,8,'All eight protected recorded phases decode');
  await page.getByRole('button',{name:'مدل تعاملی',exact:true}).click();
  const canvas=page.getByTestId('ultrasound-canvas');await canvas.waitFor({state:'visible'});
  await page.waitForFunction(()=>{
@@ -155,9 +161,10 @@ try{
  const mediaPath=await page.getByTestId('reference-video').evaluate(v=>new URL(v.currentSrc).pathname);
  assert.match(mediaPath,/^\/echo\/media\/a4c-normal\.(?:webm|mp4)$/);
  assert(await page.getByLabel('Gain',{exact:true}).isDisabled());
- for(const resource of new Set([mediaPath,'/echo/media/a4c-normal.mp4',firstFrame.poster])){
-  const partial=await page.evaluate(async url=>{const response=await fetch(url,{credentials:'same-origin',headers:{Range:'bytes=0-31'}});return {status:response.status,range:response.headers.get('Content-Range'),cache:response.headers.get('Cache-Control'),bytes:(await response.arrayBuffer()).byteLength};},origin+resource);
-  assert.equal(partial.status,206);assert.match(partial.range,/^bytes 0-31\//);assert.match(partial.cache,/private, no-store/);assert.equal(partial.bytes,32);
+ for(const resource of new Set([mediaPath,'/echo/media/a4c-normal.webm','/echo/media/a4c-normal.mp4'])){
+  const partial=await page.evaluate(async url=>{const response=await fetch(url,{credentials:'same-origin',headers:{Range:'bytes=0-31'}});return {status:response.status,range:response.headers.get('Content-Range'),cache:response.headers.get('Cache-Control'),bytes:Array.from(new Uint8Array(await response.arrayBuffer()))};},origin+resource);
+  const file=await readFile(path.join(artifact,resource));
+  assert.equal(partial.status,206);assert.equal(partial.range,'bytes 0-31/'+file.length);assert.match(partial.cache,/private, no-store/);assert.deepEqual(partial.bytes,[...file.subarray(0,32)]);
  }
  const fallback=await page.evaluate(async()=>{
   const video=document.createElement('video');video.preload='auto';video.muted=true;video.hidden=true;document.body.append(video);
@@ -181,7 +188,7 @@ try{
  await menu.click();await page.getByRole('button',{name:'خروج از حساب',exact:true}).click();
  await page.waitForURL(origin+'/pages/account.html?next=%2Fecho%2F');
  const compiledScripts=resources.filter(r=>r.type==='script'&&r.path.startsWith('/echo/assets/')&&r.status===200).map(r=>r.path);
- for(const resource of new Set([modulePath,...compiledScripts,...compiledStyles,mediaPath,'/echo/media/a4c-normal.mp4',firstFrame.poster,'/echo/fonts/Vazirmatn-Regular.woff'])){
+ for(const resource of new Set([modulePath,...compiledScripts,...compiledStyles,mediaPath,'/echo/volume/vol-a-aw1-p00.jpg','/echo/media/suprasternal-normal.mp4','/echo/media/a4c-normal.mp4',firstFrame.poster,'/echo/fonts/Vazirmatn-Regular.woff'])){
   const denied=await context.request.get(origin+resource);
   assert.equal(denied.status(),401,'Logged-out clients must not receive protected bytes');
   assert(!/text\/html/.test(denied.headers()['content-type']||''));

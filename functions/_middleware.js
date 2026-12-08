@@ -1,6 +1,7 @@
 import {accountFromRequest} from '../server/account.mjs';
 import {handleAccountRequest} from './api/account/[[path]].js';
 import {resolveEducationAccess} from '../server/education-access.mjs';
+import {echoCineRange} from '../server/echo-cine-range.mjs';
 const publicEntry=new Set(['/admin/login','/admin/login.html','/admin/login.mjs','/admin/login.css','/admin/github-session.mjs']);
 const protectedPath=path=>/^\/(?:admin|dash)(?:\/|$)/i.test(path);
 export async function onRequest({request,env,next}){
@@ -37,6 +38,10 @@ export async function onRequest({request,env,next}){
   for(const [name,value] of headers){
    if(name==='content-type')continue;
    if(name==='vary')privateHeaders.append(name,value);else privateHeaders.set(name,value);
+  }
+  if(/^\/echo\/media\/[a-z0-9-]+\.(?:mp4|webm)$/.test(normalized)){
+   const partial=await echoCineRange(request,response,privateHeaders);
+   if(partial)return partial;
   }
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers:privateHeaders});
  }
