@@ -1,15 +1,34 @@
 import {queueHealth} from '../backend/editorial/functions/gerami-editorial/health.mjs';
 import {ENGLISH_PROMPT,ENGLISH_SCHEMA,englishMaterial,validateEnglish} from '../backend/editorial/functions/gerami-editorial/english.mjs';
-import {clinicalEdition} from '../backend/editorial/functions/gerami-editorial/clinical.mjs';
+import {CLINICAL_PROMPT, clinicalEdition, prioritizeClinicalTopics} from '../backend/editorial/functions/gerami-editorial/clinical.mjs';
+import {lookupClinicalGuidance} from '../backend/editorial/functions/gerami-editorial/clinical-literature.mjs';
 import fs from 'node:fs/promises';import assert from 'node:assert/strict';import * as core from '../backend/editorial/functions/gerami-editorial/core.mjs';import {createTelegramEditorial} from '../backend/editorial/functions/gerami-editorial/telegram.mjs';import {createEditorialMedia} from '../backend/editorial/functions/gerami-editorial/media.mjs';import {sourceTopic,sourceCategories} from '../backend/editorial/functions/gerami-editorial/catalog.mjs';import {verifyPublicDelivery} from '../backend/editorial/functions/gerami-editorial/publication.mjs';import {createTrendSelector} from '../backend/editorial/functions/gerami-editorial/trends.mjs';
 let imagesAvailable=true,discoveries=0,lastCoverEdit;
 let listedModels=null,modelLists=0,alternateStatus=200,primaryAnswer,attemptedModels=[];
 let claimed,claimReceipt,englishAnswer,firstAnswer,prompts=[],translationCalls=0,translationStatus=200,translationFinish='STOP';
 let audience,handler,pending=[],drafts=[],sent=[],inserted=0,modelCalls=0,enabledRole='admin',hashMismatch=false,receiptFailure=false,clinicalRemaining=0,jobStatus,jobPhase,jobKind,slotIndex;
-const topic={lesson:[{id:'bp',heading:'ارزیابی فشار خون',paragraphs:[1,2,3].map(n=>({id:'bp-'+n,text:'اندازه‌گیری فشار خون در شرایط استاندارد و مقایسه با ثبت‌های پیشین در ارزیابی اهمیت دارد. '.repeat(3)+n}))}],flashcards:[]},bytes=new TextEncoder().encode(JSON.stringify(topic)),digest=await core.sha(bytes),art=new Uint8Array(200).fill(2),manifest={buildId:'published-build',topics:{'cardio-htn':{path:'content/topics/cardio-htn.json',sha256:digest,bytes:bytes.length,counts:{lesson:5,flashcards:8}}}};
+const clinicalParagraphs = [
+ 'بیمار برای تمدید نسخه آمده و حال عمومی خوبی دارد. فشار خونش در مطب بالاتر از معمول ثبت می‌شود، اما می‌گوید در خانه چنین عددهایی نمی‌بیند. همین‌جا یک تصمیم بالینی داریم: امروز دارو را زیاد کنیم یا اول مطمئن شویم با فشار خون کنترل‌نشده طرفیم؟ پیش از هر تصمیم بپرسید عدد خانه چطور ثبت شده، دستگاه بازویی بوده یا مچی، و آیا علائمی به نفع آسیب حاد اندام هدف وجود دارد. اگر بیمار بدحال است، بررسی اندازه‌گیری‌های خانه را به بعد موکول کنید.',
+ 'در بیمار پایدار، اختلاف مطب و خانه چند توضیح دارد. اثر روپوش سفید، کاف نامتناسب یا اندازه‌گیری بلافاصله پس از راه رفتن می‌تواند فشار مطب را بالاتر نشان دهد. از طرف دیگر، یک فشار خوب در خانه کنترل پایدار را ثابت نمی‌کند؛ ممکن است فقط عددهای پایین ثبت شده باشند. درباره زمان مصرف دارو، نحوه ثبت و شرایط هر اندازه‌گیری دقیق بپرسید. ارزش این شرح حال در آن است که به‌جای نسبت دادن فوری اختلاف به اضطراب، بدانیم کدام مشاهده قابل تکرار است.',
+ 'اندازه‌گیری مطب را با کاف متناسب، پس از استراحت، با تکیه‌گاه برای پشت و بازو تکرار کنید. بعد از بیمار بخواهید اندازه‌گیری خانگی را با دستگاه معتبر و روش استاندارد تکرار کند و همه نتایج را بیاورد. اگر اختلاف پابرجا ماند، ABPM می‌تواند الگوی بیرون مطب را روشن‌تر کند. مزیت ABPM همین دیدن الگوست؛ یک عدد بالای منفرد در گزارش هم به‌تنهایی پاسخ پرسش بالینی نیست. نتیجه را با علائم و زمان مصرف دارو کنار هم ببینید.',
+ 'اگر فشار بیرون مطب هم بالا باشد، مسیر ارزیابی به سمت کنترل ناکافی می‌رود. پیش از تغییر دارو، پایبندی بیمار، تحمل درمان و علل برگشت‌پذیر را مرور کنید. اگر فشار بیرون مطب مناسب است و اندازه‌گیری‌ها قابل اتکا هستند، افزایش عجولانه دارو می‌تواند بیمار را در خانه دچار افت فشار کند. در هر دو مسیر، ثبت علت تصمیم اهمیت دارد تا در ویزیت بعدی مشخص باشد چرا درمان تغییر کرد یا چرا فعلاً همان برنامه ادامه یافته است.',
+ 'دام رایج این است که یک عدد چشمگیر تمام توجه تیم را بگیرد. فشار بالا همراه درد قفسه سینه، تنگی نفس تازه، تغییر سطح هوشیاری یا علامت عصبی جدید به ارزیابی فوری از نظر آسیب حاد اندام هدف نیاز دارد. در چنین وضعی نباید برای ثبت خانگی یا ABPM منتظر ماند. از آن طرف، صرف بزرگی عدد بدون بررسی بالینی، فوریت فشار خون را ثابت نمی‌کند. تفاوت این دو وضعیت در شواهد آسیب حاد است و همین تفاوت مسیر اقدام را عوض می‌کند.',
+ 'وقت پیگیری فقط درباره آخرین عدد نپرسید. دفترچه ثبت، روش اندازه‌گیری، علائم افت فشار و تحمل دارو را با هم مرور کنید؛ اگر الگوی مطب و خانه همچنان ناسازگار است، اعتبار دستگاه و داده‌های ABPM را دوباره بررسی کنید. اگر علائم جدید ایجاد شده‌اند، ارزیابی را از وضعیت فعلی بیمار شروع کنید. پیام عملی کنار تخت این است که تصمیم درمانی باید هم بر یک اندازه‌گیری قابل اعتماد تکیه کند و هم با شواهد آسیب اندام هدف و وضعیت واقعی بیمار سازگار باشد.'
+];
+const roles=['presentation','differential','discriminator','decision','pitfall','reassessment'];
+const professionalAnswer={title:'فشار خون در مطب بالاست اما در خانه طبیعی است؛ دارو را زیاد کنیم؟',summary:'چه وقت تکرار اندازه‌گیری یا ABPM مسیر تصمیم را تغییر می‌دهد؟',paragraphs:clinicalParagraphs,tags:['فشار خون','قلب'],hashtags:['فشار خون','قلب'],support:roles.map((role,i)=>({role,evidenceIds:['e'+(i+1)]}))};
+const sourcePassages=[
+ 'اختلاف فشار مطب و منزل در فردی که حال عمومی خوب دارد باید با بررسی نحوهٔ ثبت فشار و نشانه‌های آسیب حاد اندام هدف ارزیابی شود.',
+ 'یک اندازه‌گیری منفرد، اثر روپوش سفید را از کنترل ناکافی جدا نمی‌کند. اندازهٔ کاف، فعالیت اخیر و گزینشی بودن یادداشت‌های خانگی بر نتیجه اثر می‌گذارند.',
+ 'فشار پس از استراحت، با کاف متناسب و تکیه‌گاه بازو تکرار می‌شود. در صورت تداوم اختلاف، ABPM یا ثبت خانگی استاندارد برای بررسی الگو کاربرد دارد.',
+ 'در صورت بالا بودن فشار خارج از مطب پایبندی و تحمل دارو را بررسی کنید. افزایش دارو با فشار خارج مطب طبیعی ممکن است به افت فشار بینجامد.',
+ 'علائم جدید قلبی، تنفسی یا نورولوژیک همراه فشار بالا می‌تواند ناشی از آسیب حاد اندام هدف باشد و ارزیابی فوری بخواهد. صرف یک عدد بالا این تشخیص را ثابت نمی‌کند.',
+ 'در پیگیری روش ثبت فشار، تحمل دارو و علائم افت فشار ارزیابی می‌شوند. تغییر علائم، بازبینی وضعیت بیمار را ایجاب می‌کند و ثبت ABPM باید در کنار شرح حال تفسیر شود.'
+];
+const topic={sources:[{id:'confirmed-guideline',type:'guideline',title:'Hypertension in adults: diagnosis and management',url:'https://www.nice.org.uk/guidance/ng136'}],lesson:[{id:'bp',heading:'ارزیابی فشار خون',paragraphs:sourcePassages.map((text,i)=>({id:'bp-'+(i+1),text,sourceRefs:[{sourceId:'confirmed-guideline'}]}))}],flashcards:[]},bytes=new TextEncoder().encode(JSON.stringify(topic)),digest=await core.sha(bytes),art=new Uint8Array(200).fill(2),manifest={buildId:'published-build',topics:{'cardio-htn':{path:'content/topics/cardio-htn.json',sha256:digest,bytes:bytes.length,counts:{lesson:1,flashcards:0}}}};
 const paragraph='فشار خون گاهی بدون نشانه بالا می‌رود. اندازه‌گیری درست و پیگیری منظم کمک می‌کند وضعیت بدن را بهتر بشناسیم و برای مراقبت تصمیم بگیریم.';
 const copy={title:'فشار خون را جدی بگیریم',summary:'اندازه‌گیری منظم کمک‌کننده است.',paragraphs:[paragraph,paragraph,paragraph],tags:['فشار خون','قلب'],hashtags:['فشار خون','سلامت']};
-const photo1=new Uint8Array([255,216,255,...new Uint8Array(197).fill(1)]),photo2=new Uint8Array([255,216,255,...new Uint8Array(197).fill(2)]);const covers=await Promise.all([photo1,photo2].map(async(bytes,i)=>({id:'00000000-0000-4000-8000-00000000000'+(i+4),source_topic:'cardio-htn',ordinal:i+1,label:'تصویر بالینی '+i,media_path:'library/test/'+i+'.jpg',image:'/assets/uploads/editorial-'+await core.sha(bytes)+'.jpg',sha256:await core.sha(bytes),provenance:{kind:'original-illustration'},active:true})));let coverOptions=[];
+const photo1=new Uint8Array([255,216,255,...new Uint8Array(197).fill(1)]),photo2=new Uint8Array([255,216,255,...new Uint8Array(197).fill(2)]);const covers=await Promise.all([photo1,photo2].map(async(bytes,i)=>({id:'00000000-0000-4000-8000-00000000000'+(i+4),source_topic:'cardio-htn',ordinal:i+1,label:i?'اندازه‌گیری فشار خون با بازوبند':'ثبت فشار خون سرپایی',media_path:'library/test/'+i+'.jpg',image:'/assets/uploads/editorial-'+await core.sha(bytes)+'.jpg',sha256:await core.sha(bytes),provenance:{kind:'original-illustration'},active:true})));let coverOptions=[];
 const env={SUPABASE_SERVICE_ROLE_KEY:'private-service',SUPABASE_ANON_KEY:'public-key',TELEGRAM_BOT_TOKEN:'private-bot',GEMINI_API_KEY:'private-gemini'};
 const fakeFetch=async(url,options={})=>{
  if(url.includes('/auth/v1/user'))return Response.json({id:'owner',email_confirmed_at:'2026-01-01'});
@@ -88,9 +107,17 @@ const fakeFetch=async(url,options={})=>{
   assert.deepEqual(request.generationConfig.responseSchema,ENGLISH_SCHEMA);prompts.push(request.systemInstruction.parts[0].text);
   assert.equal(options.headers['x-goog-api-key'],'private-gemini');const sent=JSON.parse(JSON.parse(options.body).contents[0].parts[0].text);
   assert.deepEqual(Object.keys(sent).sort(),['audience','hashtags','image_alt','paragraphs','title']);
+  assert.equal(request.generationConfig.maxOutputTokens,sent.paragraphs.length===8?8192:5000);
+
   const model=url.split('/').at(-1).split(':')[0],primary=model===(env.INTMED_GEMINI_MODEL||'gemini-3.1-flash-lite');
   attemptedModels.push(model);
   const answer=firstAnswer??(primary?primaryAnswer:null)??englishAnswer;firstAnswer=null;return Response.json({candidates:[{finishReason:translationFinish,content:{parts:[{text:JSON.stringify(answer)}]}}]},{status:primary?translationStatus:alternateStatus});
+ }
+ if(url.includes('generativelanguage.googleapis.com')&&JSON.parse(options.body).systemInstruction.parts[0].text===CLINICAL_PROMPT){
+  modelCalls++;const req=JSON.parse(options.body),input=JSON.parse(req.contents[0].parts[0].text);
+  assert.equal(input.focus,topic.lesson[0].heading);assert.equal(req.generationConfig.maxOutputTokens,8192);
+  assert(input.evidence.some(e=>e.id==='e6'));assert(!JSON.stringify(input).includes('private-service'));
+  return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(professionalAnswer)}]}}]});
  }
  if(url.includes('generativelanguage.googleapis.com')){modelCalls++;assert.equal(options.headers['x-goog-api-key'],'private-gemini');assert(!options.body.includes('private-service'));const candidate=clinicalRemaining-->0?{...copy,paragraphs:[copy.paragraphs[0]+' درمان با کورتیکواستروئید.',...copy.paragraphs.slice(1)]}:copy;return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(candidate)}]}}]});}
  if(url.endsWith('/assets/optimized/heart.012d14fb0e841a4f.webp'))return new Response(art);
@@ -101,7 +128,7 @@ const fakeFetch=async(url,options={})=>{
  throw Error('Unexpected network '+url);
 };
 const source=(await fs.readFile('backend/editorial/functions/gerami-editorial/index.ts','utf8')).replace(/^import[^\n]+\n/gm,'');
-const bindings={queueHealth,ENGLISH_PROMPT,ENGLISH_SCHEMA,englishMaterial,validateEnglish,clinicalEdition,createTelegramEditorial,createEditorialMedia,sourceTopic,sourceCategories,createTrendSelector,verifyPublicDelivery};const run=new Function('Deno','EdgeRuntime','fetch',...Object.keys(bindings),...Object.keys(core),source);
+const bindings={queueHealth,ENGLISH_PROMPT,ENGLISH_SCHEMA,englishMaterial,validateEnglish,clinicalEdition,prioritizeClinicalTopics,lookupClinicalGuidance,createTelegramEditorial,createEditorialMedia,sourceTopic,sourceCategories,createTrendSelector,verifyPublicDelivery};const run=new Function('Deno','EdgeRuntime','fetch',...Object.keys(bindings),...Object.keys(core),source);
 run({env:{get:key=>env[key]},serve:fn=>handler=fn},{waitUntil:p=>pending.push(p)},fakeFetch,...Object.values(bindings),...Object.entries(core).map(([key,value])=>key==='verifyOIDC'?async token=>{assert.equal(token,'fixture-publisher');return {run_id:'123'};}:value));
 const post=(action,body={},authorization='Bearer valid.session.token.value')=>handler(new Request(core.PROJECT+'/functions/v1/gerami-editorial/'+action,{method:'POST',headers:{Authorization:authorization},body:JSON.stringify(body)}));
 assert.equal((await handler(new Request(core.PROJECT+'/functions/v1/gerami-editorial/list'))).status,405);
@@ -120,25 +147,71 @@ drafts=[];pending=[];receiptFailure=false;clinicalRemaining=1;await post('job',p
 const sentBefore=sent.length;drafts=[];pending=[];clinicalRemaining=2;await post('job',payload);await Promise.all(pending);assert.equal(modelCalls,6);assert.equal(jobStatus,'error','Persistently specialist copy must stop after one rewrite');assert.equal(sent.length,sentBefore,'Rejected specialist copy was sent as a ready draft');
 console.log('Editorial Edge integration: live roles, private callbacks/job capabilities, verified published source, natural-copy validation, image/full-text review, and fail-closed source mismatch passed.');
 
-drafts=[];sent=[];pending=[];audience='professional';jobKind='manual';delete env.GEMINI_API_KEY;
+drafts=[];sent=[];pending=[];audience='professional';jobKind='manual';
 await post('job',payload);await Promise.all(pending);
-assert.equal(jobStatus,'complete');assert.equal(modelCalls,6);
+assert.equal(jobStatus,'complete');assert.equal(modelCalls,7);
 const specialist=drafts[0];
 assert.equal(specialist.source.audience,'professional');
 assert.equal(specialist.slug,'clinical-20261120-cardio-htn-m'+(await core.sha('gerami-public-article/v1/'+payload.id)).slice(0,24));
 assert(!specialist.slug.includes(payload.id));
-assert.deepEqual(specialist.source.excerpt.item_ids,['bp-1','bp-2','bp-3']);
-assert.deepEqual(specialist.content.paragraphs,topic.lesson[0].paragraphs.map(p=>p.text));
+assert.deepEqual(specialist.source.excerpt.item_ids,clinicalParagraphs.map((_,i)=>'bp-'+(i+1)));
+assert.equal(specialist.source.clinical_support.length,6);
+assert.deepEqual(specialist.content.paragraphs,clinicalParagraphs);
+assert(!specialist.content.paragraphs.includes(topic.lesson[0].paragraphs[0].text));
 assert.equal(sent.filter(s=>s.method==='sendPhoto'&&s.caption.includes('ویژه پزشکان')).length,2);
 assert(sent.some(s=>s.method==='sendMessage'&&s.text.includes(specialist.content.paragraphs[2])));
 const article=core.publicArticle({...specialist,cover_selected:true,media_path:covers[0].media_path,cover_sha256:covers[0].sha256});
 assert.equal(article.audience,'professional');assert.equal(article.body_fa,specialist.content.paragraphs.join('\n\n'));
-assert.equal(article.sources[0].title,'Harrison 2025');
-const cardData={flashcards:[1,2,3].map(n=>({id:'fc-'+n,front:'سؤال بالینی '+n+'؟',back:paragraph}))};
-const cards=clinicalEdition(cardData,sourceTopic('cardio-htn'));
-assert.equal(cards.excerpt.kind,'flashcards');
-assert.deepEqual(cards.copy.paragraphs,cardData.flashcards.map(c=>c.front+'\n'+c.back));
-assert.equal(clinicalEdition({lesson:[{id:'empty',heading:'ناقص',paragraphs:[]}]},sourceTopic('cardio-htn')),null);
+assert.equal(article.sources[0].title,'Hypertension in adults: diagnosis and management');
+assert(article.sources.every(r=>!r.url.includes('/intMed-study-plan/')));
+assert.equal(article.sources.some(r=>r.title==='Harrison 2025'),false,'Unverified topic-level attribution must not enter this edition');
+const fixtureOpts={commit:'c'.repeat(40),generate:async()=>professionalAnswer};
+assert.equal(await clinicalEdition({lesson:[{id:'empty',heading:'ناقص',paragraphs:[]}]},sourceTopic('cardio-htn'),[],fixtureOpts),null);
+let retries=0;
+const recovered=await clinicalEdition(topic,sourceTopic('cardio-htn'),[],{...fixtureOpts,generate:async(prompt,input)=>{
+ if(retries++){assert.equal(input.correction,'clinical_evidence_ids');return professionalAnswer;}
+ return {...professionalAnswer,support:roles.map(role=>({role,evidenceIds:['nonexistent']}))};
+}});
+assert.equal(retries,2);assert.equal(recovered.copy.paragraphs.length,6);
+await assert.rejects(clinicalEdition(topic,sourceTopic('cardio-htn'),[],{...fixtureOpts,generate:async()=>({...professionalAnswer,paragraphs:[clinicalParagraphs[0]+' دارو را ۹۹ میلی‌گرم تجویز کنید.',...clinicalParagraphs.slice(1)]})}),/copy_style_review_required/);
+
+const waitingGuide={id:'cardio-htn',score:-1000,cooldown:true};
+const busyDay=prioritizeClinicalTopics([...Array.from({length:16},(_,i)=>({id:'new-topic-'+i,score:0})),waitingGuide]);
+assert.equal(busyDay.length,10);assert(busyDay.includes(waitingGuide),'Keep a suitable decision even when all known topics are cooling down');
+const decisionOnly=structuredClone(topic);decisionOnly.lesson[0].paragraphs[3].sourceRefs=[];
+await assert.rejects(clinicalEdition(decisionOnly,sourceTopic('cardio-htn'),[],fixtureOpts),/copy_style_review_required/);
+const unsupported=structuredClone(topic);unsupported.sources[0].type='user-supplied-question-bank';
+assert.equal(await clinicalEdition(unsupported,sourceTopic('gi-weight-loss'),[],{generate:()=>assert.fail('Uncited material must not reach the model')}),null);
+const newTopic={...sourceTopic('cardio-htn'),source_id:'cardio-out-of-office-bp'};
+const clinicalRef=topic.sources[0];
+let externalLookups=0;
+const findGuidance=async publicTopic=>{
+ externalLookups++;assert.deepEqual(publicTopic,newTopic);assert(!('lesson' in publicTopic));
+ return [{id:'guideline-fixture',title:clinicalRef.title,url:clinicalRef.url,statements:[sourcePassages[3]]}];
+};
+const enriched=await clinicalEdition(unsupported,newTopic,[],{findGuidance,generate:async(prompt,input)=>{
+ const evidence=input.evidence.find(u=>u.clinicalReference.includes(clinicalRef.title));assert(evidence);
+ return {...professionalAnswer,support:professionalAnswer.support.map(s=>s.role==='decision'?{...s,evidenceIds:[...s.evidenceIds,evidence.id]}:s)};
+}});
+assert.equal(externalLookups,1);assert.deepEqual(enriched.references,[{title:clinicalRef.title,url:clinicalRef.url}]);
+assert(enriched.support.find(s=>s.role==='decision').item_ids.includes('guideline-fixture:1'));
+assert.equal(await clinicalEdition(unsupported,newTopic,[],{findGuidance:async()=>[],generate:()=>assert.fail('Unqualified external results must not reach writing')}),null);
+await clinicalEdition(topic,sourceTopic('cardio-htn'),[],{...fixtureOpts,findGuidance:()=>assert.fail('Known evidence must not use a remote search')});
+assert.equal(await clinicalEdition({lesson:[]},newTopic,[],{...fixtureOpts,findGuidance:()=>assert.fail('An empty lesson must not trigger a literature lookup')}),null);
+let completions=0;
+await clinicalEdition(topic,sourceTopic('cardio-htn'),[],{generate:async(prompt,input)=>{
+ if(completions++===0)throw Error('provider_incomplete');
+ assert.match(input.correction,/provider_incomplete/);return professionalAnswer;
+}});
+assert.equal(completions,2);
+await assert.rejects(clinicalEdition(topic,sourceTopic('cardio-htn'),[],{generate:async()=>{throw Error('provider_incomplete');}}),/provider_unavailable/);
+const unitTest=structuredClone(topic);unitTest.lesson[0].paragraphs[0].text+=' مقدار ۹ میلی‌گرم.';
+await assert.rejects(clinicalEdition(unitTest,sourceTopic('cardio-htn'),[],{generate:async()=>({...professionalAnswer,paragraphs:[clinicalParagraphs[0]+' مقدار ۹ گرم.',...clinicalParagraphs.slice(1)]})}),/copy_style_review_required/);
+const repeatUrl=structuredClone(topic);repeatUrl.sources.push({...repeatUrl.sources[0],id:'other-section',title:'Hypertension in adults — review and monitoring'});
+repeatUrl.lesson[0].paragraphs[5].sourceRefs=[{sourceId:'other-section'}];
+const citedSections=await clinicalEdition(repeatUrl,sourceTopic('cardio-htn'),[],fixtureOpts);
+assert.equal(citedSections.references.length,2,'Distinct referenced recommendation sections sharing a URL must survive');
+console.log('PASS clinician bedside edition, linked decision evidence and section provenance, numeric safeguards, source rejection and bounded provider recovery.');
 
 const inbox=await (await post('list',{view:'drafts'})).json();
 assert.deepEqual(inbox.drafts.map(d=>d.id),[specialist.id]);
@@ -196,6 +269,15 @@ translationStatus=200;alternateStatus=200;translationFinish='SAFETY';attemptedMo
 assert.equal((await claim()).status,503);assert.equal(claimReceipt.p_data.error,'translation_review_required');assert.deepEqual(attemptedModels,[primaryModel]);
 assert.equal(claimed.english_edition.snapshot_hash,'2'.repeat(64));
 translationStatus=200;translationFinish='STOP';delete env.GERAMI_EDITORIAL_TRANSLATION_FALLBACKS;
+claimed.snapshot_hash='4'.repeat(64);
+claimed.content={...claimed.content,paragraphs:Array.from({length:8},(_,i)=>'بند '+i+' '+paragraph.repeat(5))};
+englishAnswer={...englishAnswer,paragraphs:claimed.content.paragraphs.map((_,i)=>'Paragraph '+i+' '+healthyParagraph.repeat(5))};
+const longRelease=await claim();assert.equal(longRelease.status,200);
+const longArticle=(await longRelease.json()).draft.article;
+assert.equal(longArticle.body_en,englishAnswer.paragraphs.join('\n\n'));
+assert.equal(longArticle.body_fa,claimed.content.paragraphs.join('\n\n'));
+assert.deepEqual(longArticle.sources,specialist.source.clinical_references);
+
 console.log('PASS English snapshot reuse, constrained response and guided correction, clinical fidelity, provider errors and media failure receipts.');
 
 enabledRole='admin';
@@ -232,7 +314,7 @@ for(audience of ['patients','professional']){
  assert.equal(drafts[0].image,'');
  assert.equal(drafts[0].cover_selected,false);
  assert.equal(drafts[0].notified_revision,drafts[0].revision);
- assert.equal(discoveries,searches+1,'At most one bounded discovery per draft run');
+ const queries=discoveries-searches;assert(queries>0&&queries<=3,'One bounded search of up to three distinct subject queries per draft run');
  pending=[];await post('job',payload);await Promise.all(pending);
  assert.equal(inserted,before+1);
 }
@@ -241,11 +323,17 @@ console.log('PASS durable public and specialist drafts during image-provider out
 const textOnly=drafts[0],editKey={id:textOnly.id,revision:textOnly.revision},searchCount=discoveries;
 assert.deepEqual(await (await post('covers',editKey)).json(),{options:[],preview:null,revision:textOnly.revision});
 assert.equal(discoveries,searchCount);
+assert.equal((await post('covers',{...editKey,revision:textOnly.revision-1,discover:true})).status,409);
+assert.equal(discoveries,searchCount,'Stale cover discovery must not search');
+textOnly.status='approved';assert.equal((await post('covers',{...editKey,discover:true})).status,409);textOnly.status='draft';
+assert.equal(discoveries,searchCount,'A locked draft must not search');
+await post('covers',{...editKey,discover:true});
+assert(discoveries>searchCount,'An explicit request must attempt fresh discovery');
 // An invalid edit must identify the field while leaving the approved inputs alone.
 for(const [patch,code] of [
  [{title:''},'invalid_text_title'],[{summary:'x'.repeat(241)},'invalid_text_summary'],
  [{paragraphs:[paragraph]},'paragraph_count'],[{paragraphs:['x',paragraph,paragraph]},'body_length'],
- [{paragraphs:['x'.repeat(851),paragraph,paragraph]},'invalid_text_paragraph'],
+ [{paragraphs:['x'.repeat(1601),paragraph,paragraph]},'invalid_text_paragraph'],
  [{hashtags:['#OK','#invalid/tag']},'invalid_tag']
 ]){
  const response=await post('edit',{...editKey,content:{...copy,...patch}});
@@ -261,6 +349,7 @@ Object.assign(textOnly,{media_path:lastCoverEdit.media_path,image:lastCoverEdit.
 assert.equal(await core.snapshotHash(textOnly),lastCoverEdit.snapshot_hash);
 const customGallery=await (await post('covers',editKey)).json();
 assert.equal(customGallery.options.length,1);assert.equal(customGallery.options[0].selected,true);
+const afterDiscovery=discoveries;assert.equal((await post('covers',{...editKey,discover:true})).status,409);assert.equal(discoveries,afterDiscovery);
 assert(customGallery.preview);assert.equal(customGallery.options[0].preview,customGallery.preview);
 assert.equal((await post('image',{...editKey,reset:true})).status,200);
 assert.equal(lastCoverEdit.image,'');assert.equal(lastCoverEdit.media_path,null);assert.equal(lastCoverEdit.cover_custom,false);

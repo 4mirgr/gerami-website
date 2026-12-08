@@ -33,7 +33,7 @@ try{
  const beforeArmed=sent.filter(s=>s.reply_markup?.inline_keyboard?.length).length;failText=true;await assert.rejects(ctl.notify(await row(),{force:true}),/delivery_failed/);failText=false;assert.equal(sent.filter(s=>s.reply_markup?.inline_keyboard?.length).length,beforeArmed);
  await ctl.notify(await row(),{force:true});cards=controls();const approved=cards.find(c=>c.reply_markup.inline_keyboard[0][0].callback_data.startsWith('webpost:a:'));result=await click(approved.reply_markup.inline_keyboard[0][0].callback_data,approved.message_id);assert.equal(result.outcome,'approved');assert.equal((await row()).status,'approved');
  const claimed=await rpc('claim',{p_hash:'lease',p_run:'test'});assert.equal(claimed.cover_sha256,await sha(make(2)));assert.equal(claimed.source.cover.provenance.kind,'original-illustration');
- await media.saveLibrary('pulm-asthma',[{bytes:make(3),label:'گزینه تازه بالینی'},{bytes:make(4),label:'گزینه تازه تصویری'}]);assert.equal((await row()).cover_sha256,await sha(make(2)));assert.equal(claimed.media_path,(await row()).media_path);
+ await media.saveLibrary('pulm-asthma',[{bytes:make(3),label:'داروی استنشاقی برای آسم'},{bytes:make(4),label:'اسپیرومتری برای بررسی آسم'}]);assert.equal((await row()).cover_sha256,await sha(make(2)));assert.equal(claimed.media_path,(await row()).media_path);
  assert.equal((await rpc('unused_pair',{p_topic:'pulm-asthma'})).length,2);
  const customBytes=make(5),customHash=await sha(customBytes),customId='00000000-0000-4000-8000-000000000009',customImage='/assets/uploads/editorial-'+customHash+'.jpg',customPath='owner/'+customHash+'.jpg';objects.set('object/gerami-editorial/'+customPath,customBytes);
  const custom={...initial,id:customId,revision:1,status:'draft',image:customImage,media_path:customPath,cover_selected:false,selected_cover_id:null,cover_sha256:null,source:{...initial.source}};
@@ -43,17 +43,26 @@ try{
  await assert.rejects(media.ensure(preparedCustom,{force:true}),/image_options_pending/);
  // The full private text remains editable even when no automatic artwork exists.
  const textId='00000000-0000-4000-8000-000000000019';
- const textDraft={...initial,image:'',cover_required:true};
+ const longContent={...initial.content,paragraphs:Array.from({length:8},(_,i)=>'بند '+i+' '+paragraph.repeat(5))};
+ const textDraft={...initial,image:'',cover_required:true,content:longContent,source:{...initial.source,audience:'professional',clinical_references:[{title:'Clinical guideline',url:'https://example.org/guideline'}]}};
  await pg.query('insert into gerami_editorial_drafts(id,slug,content,category,topic,image,source,snapshot_hash,cover_required) values($1,$2,$3,$4,$5,$6,$7,$8,true)',[textId,'text-only',JSON.stringify(textDraft.content),textDraft.category,textDraft.topic,'',JSON.stringify(textDraft.source),await snapshotHash(textDraft)]);
  const textRow=async()=>(await service('select * from gerami_editorial_drafts where id=$1',[textId])).rows[0];
  const start=sent.length;
  assert.equal(await ctl.notify(await textRow()),true);
  const messages=sent.slice(start);
- assert(messages.some(m=>m.text?.includes(paragraph)));
+ const textMessages=messages.filter(m=>m.text?.startsWith('📝 متن کامل'));
+ assert(textMessages.length>1);
+ assert(textMessages.every(m=>m.text.length<=4096&&m.text.isWellFormed()));
+ const reviewText=textMessages.map(m=>m.text.slice(m.text.indexOf('\n')+1)).join('');
+ assert(reviewText.includes(longContent.paragraphs.join('\n\n')));
+ assert(reviewText.includes('Clinical guideline')&&!reviewText.includes('Harrison 2025'));
+
  assert(!messages.some(m=>m.method==='sendPhoto'));
  const textCard=messages.find(m=>m.reply_markup?.inline_keyboard?.length);
  const buttons=textCard.reply_markup.inline_keyboard.flat();
  assert(!buttons.some(b=>b.callback_data?.startsWith('webpost:a:')));
+ assert(!buttons.some(b=>b.callback_data?.startsWith('webpost:e:')));
+ assert(buttons.some(b=>b.text.includes('ویرایش متن کامل')&&b.url?.endsWith('/admin/#auto-posts')));
  assert(buttons.some(b=>b.url?.endsWith('/admin/#auto-posts')));
  assert.equal((await textRow()).notified_revision,1);
  assert.equal((await textRow()).approval_hash,null);

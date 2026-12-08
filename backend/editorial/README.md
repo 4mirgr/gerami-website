@@ -91,21 +91,32 @@ At the configured Tehran hour the scheduler enqueues one patients job and one
 professional job. It dispatches them individually. Legacy rows default to patients.
 A manual tick fills a missing edition for today and preserves existing approvals.
 
-The public edition uses the plain-language editor. The professional edition takes
-a whole published IntMed lesson section or three complete consecutive flashcards.
-It records the manifest hash, build, Git pin and source item IDs. If a text cannot
-fit, the selector tries another complete unit. It uses the same two-cover review
-and topic taxonomy. Sources and daily rotation are scoped to the selected audience.
-Each edition needs its own Telegram image choice and final approval.
+The public edition uses the plain-language editor. The clinician editor builds a
+case discussion around a specific bedside decision. It draws on complete passages
+from the pinned IntMed topic and clinical evidence applicable to that decision.
+When usable lesson material lacks a linked clinical reference, a bounded search
+of Europe PMC uses the public topic name. Only an eligible recent adult clinical
+guideline or consensus with a relevant recommendation in its abstract can supply
+additional evidence. The private draft is never included in that search.
+The editor checks the model's paragraph-level evidence IDs, decision roles and numeric
+values, and stores the resulting evidence mapping in the private draft. Reference
+titles and links travel with the article. The physician reviews the reasoning,
+wording, references and selected image before approving that revision.
 
-Apply dashboard-review.sql after cover-choice.sql. Each review topic contains independent
-public and clinician editions. Dashboard approval pins the selected image and exact saved
-revision before queueing the same publisher as Telegram. Both media channels use the
-same two topic-specific recommendations. Selection ranks captions against the draft
-title, summary, and body. The media service rejects site artwork fingerprints from
-site-artwork.json and excludes logos and emblems in discovery. If suitable unused
-pictures run out, the draft waits for new artwork.
+New clinician drafts require at least six paragraphs. The editor, private English
+translation and Telegram review also accept older, shorter clinician drafts.
+Long Telegram previews split at text boundaries and the review controls belong to
+the saved revision. The source commit, topic build and item IDs stay available for
+review. The feature uses the existing JSON fields and scheduler.
 
+Apply dashboard-review.sql after cover-choice.sql. Dashboard approval pins the
+selected image and saved revision before queueing the shared publisher. Both
+review channels use the same stored images. Cover discovery uses the draft's
+clinical subject and public taxonomy to search for reusable photographs or
+illustrations. It checks subject metadata and image identity before offering a
+pair. Site artwork and already-used covers are excluded. In an unselected draft
+the owner can request two fresh suggestions. If a pair cannot be found, the owner
+can keep editing the text, upload a cover or paste a direct image link.
 
 ## English edition
 

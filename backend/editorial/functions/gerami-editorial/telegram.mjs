@@ -1,8 +1,25 @@
-import {SITE,PROJECT,sha,validateCopy,validImage,publicArticle} from './core.mjs';
+import {SITE,PROJECT,sha,validateCopy,validImage,publicArticle,editorialReferences} from './core.mjs';
 const marker='✏️ ویرایش پست سایت';
 const uuid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v);
 const stateLabels={draft:'منتظر بازبینی',approved:'تأیید شما ثبت شده؛ در صف انتشار',publishing:'در حال بررسی و ثبت نسخه',verifying:'در انتظار تأیید نسخهٔ زنده',published:'منتشرشده',publish_error:'انتشار کامل نشده؛ نسخهٔ تأییدشده محفوظ است',rejected:'کنار گذاشته‌شده'};
 const readership=d=>d.source?.audience==='professional'?'ویژه پزشکان':'برای عموم';
+const sourcesLine=d=>'منابع:\n'+editorialReferences(d.source).map(ref=>ref.title+'\n'+ref.url).join('\n');
+const editorLink={text:'✏️ ویرایش متن کامل در پنل',url:SITE+'/admin/#auto-posts'};
+const panelEdit=d=>d.content.paragraphs.join('\n\n').length>4096;
+const editButton=(d,capability)=>panelEdit(d)?editorLink:{text:'✏️ ویرایش متن',callback_data:'webpost:e:'+capability};
+const paragraphRange=d=>d.source?.audience==='professional'?'۳ تا ۱۰':'۳ تا ۵';
+function previewParts(text){
+ const parts=[];
+ while(text.length>3500){
+  let end=text.lastIndexOf('\n',3499)+1;
+  if(end<1000)end=text.lastIndexOf(' ',3499)+1;
+  if(end<1000)end=/[\uD800-\uDBFF]/.test(text[3499])?3499:3500;
+  parts.push(text.slice(0,end));
+  text=text.slice(end);
+ }
+ parts.push(text);
+ return parts;
+}
 export function createTelegramEditorial({db,rpc,mutate,telegram,chat,owner,storage,remote,snapshot,githubToken,background,media,fetcher=fetch}){
  const say=async(text,reply_markup)=>telegram('sendMessage',{chat_id:await chat(),text,...(reply_markup?{reply_markup}:{}),link_preview_options:{is_disabled:true}});
  const current=async id=>(await db('gerami_editorial_drafts?id=eq.'+id+'&select=*'))[0];
@@ -36,11 +53,10 @@ export function createTelegramEditorial({db,rpc,mutate,telegram,chat,owner,stora
   const form=new FormData();form.append('chat_id',target);form.append('photo',new Blob([selected.bytes],{type:selected.mime}),'cover.'+(selected.mime==='image/jpeg'?'jpg':'webp'));
   form.append('caption','📝 پیش‌نویس سایت · '+readership(d)+' · نسخه '+d.revision+'\n'+d.content.title+'\n\n'+d.content.summary+'\n\nمتن کامل در پاسخ همین تصویر آمده است. انتشار فقط با تأیید شماست.');
   const photo=await telegram('sendPhoto',form);
-  const text=d.content.title+'\n\n'+d.content.paragraphs.join('\n\n')+'\n\n'+d.content.hashtags.join(' ')+'\n\nدسته: '+d.category+'\nمنبع: Harrison 2025';
-  const parts=[];let remaining=text;while(remaining.length>3600){const at=remaining.lastIndexOf('\n',3600),cut=at>1200?at:3600;parts.push(remaining.slice(0,cut));remaining=remaining.slice(cut);}parts.push(remaining);
-  const messages=[];for(const part of parts){const sent=await telegram('sendMessage',{chat_id:target,text:'📝 متن کامل · '+readership(d)+'\n'+part,reply_parameters:{message_id:photo.message_id},link_preview_options:{is_disabled:true}});messages.push(sent.message_id);}
+  const text=d.content.title+'\n\n'+d.content.paragraphs.join('\n\n')+'\n\n'+d.content.hashtags.join(' ')+'\n\nدسته: '+d.category+'\n'+sourcesLine(d);
+  const messages=[];for(const part of previewParts(text)){const sent=await telegram('sendMessage',{chat_id:target,text:'📝 متن کامل · '+readership(d)+'\n'+part,reply_parameters:{message_id:photo.message_id},link_preview_options:{is_disabled:true}});messages.push(sent.message_id);}
   await rpc('register_preview',{p_id:d.id,p_revision:d.revision,p_snapshot:d.snapshot_hash,p_hash:hash,p_photo:photo.message_id,p_text:messages,p_photo_hash:selected.hash});
-  const keyboard={inline_keyboard:[[{text:'✅ انتشار همین نسخه',callback_data:'webpost:a:'+capability}],[{text:'✏️ ویرایش متن',callback_data:'webpost:e:'+capability},{text:'ویرایش عنوان',callback_data:'webpost:t:'+capability}],[{text:'🖼 تغییر تصویر',callback_data:'webpost:c:'+capability},{text:'کنار گذاشتن',callback_data:'webpost:r:'+capability}],[{text:'مدیریت سایت',url:SITE+'/admin/#auto-posts'}]]};
+  const keyboard={inline_keyboard:[[{text:'✅ انتشار همین نسخه',callback_data:'webpost:a:'+capability}],[editButton(d,capability),{text:'ویرایش عنوان',callback_data:'webpost:t:'+capability}],[{text:'🖼 تغییر تصویر',callback_data:'webpost:c:'+capability},{text:'کنار گذاشتن',callback_data:'webpost:r:'+capability}],[{text:'مدیریت سایت',url:SITE+'/admin/#auto-posts'}]]};
   try{await telegram('editMessageReplyMarkup',{chat_id:target,message_id:photo.message_id,reply_markup:keyboard});}catch(e){await db('gerami_editorial_drafts?id=eq.'+d.id+'&revision=eq.'+d.revision+'&approval_hash=eq.'+hash,{notified_revision:null},'PATCH');throw e;}
   const fresh=await current(d.id);if(fresh.revision!==d.revision||fresh.status!=='draft'||fresh.approval_hash!==hash)await telegram('editMessageReplyMarkup',{chat_id:target,message_id:photo.message_id,reply_markup:{inline_keyboard:[]}}).catch(()=>{});
   return true;
@@ -61,11 +77,11 @@ export function createTelegramEditorial({db,rpc,mutate,telegram,chat,owner,stora
     continue;
    }
    const form=new FormData();form.append('chat_id',target);form.append('photo',new Blob([v.loaded.bytes],{type:v.loaded.mime}),'cover.'+(v.loaded.mime==='image/webp'?'webp':'jpg'));
-   form.append('caption','📝 پیش‌نویس سایت · '+readership(d)+' · نسخه '+d.revision+'\nگزینهٔ '+(i+1)+(v.selected?' · ✅ تصویر انتخاب‌شده':'')+'\n'+v.o.label+'\n\n'+d.content.title+'\n'+d.content.summary+'\n\n'+d.category+'\nمنبع: Harrison 2025');
+   form.append('caption','📝 پیش‌نویس سایت · '+readership(d)+' · نسخه '+d.revision+'\nگزینهٔ '+(i+1)+(v.selected?' · ✅ تصویر انتخاب‌شده':'')+'\n'+v.o.label+'\n\n'+d.content.title+'\n'+d.content.summary+'\n\n'+d.category);
    v.control=await telegram('sendPhoto',form);
   }
-  const text=d.content.title+'\n\n'+d.content.paragraphs.join('\n\n')+'\n\n'+d.content.hashtags.join(' ')+'\n\nمسیر موضوع: '+d.category+'\nمنبع: Harrison 2025\n'+(candidates.length===2?'یکی از دو تصویر را انتخاب کنید.':textOnly?'تصویر شاخص را پیش از انتشار اضافه کنید.':'تصویر دلخواه شما به همین نسخه پیوست شده است.');
-  const messages=[];for(let offset=0;offset<text.length;offset+=3500){const m=await telegram('sendMessage',{chat_id:target,text:'📝 متن کامل · '+readership(d)+'\n'+text.slice(offset,offset+3500),reply_parameters:{message_id:variants[0].control.message_id},link_preview_options:{is_disabled:true}});messages.push(m.message_id);}
+  const text=d.content.title+'\n\n'+d.content.paragraphs.join('\n\n')+'\n\n'+d.content.hashtags.join(' ')+'\n\nمسیر موضوع: '+d.category+'\n'+sourcesLine(d)+'\n'+(candidates.length===2?'یکی از دو تصویر را انتخاب کنید.':textOnly?'تصویر شاخص را پیش از انتشار اضافه کنید.':'تصویر دلخواه شما به همین نسخه پیوست شده است.');
+  const messages=[];for(const part of previewParts(text)){const m=await telegram('sendMessage',{chat_id:target,text:'📝 متن کامل · '+readership(d)+'\n'+part,reply_parameters:{message_id:variants[0].control.message_id},link_preview_options:{is_disabled:true}});messages.push(m.message_id);}
   try{
    if(variants.length===1){
     const v=variants[0];
@@ -74,7 +90,7 @@ export function createTelegramEditorial({db,rpc,mutate,telegram,chat,owner,stora
   for(const v of variants){const rows=[];
    if(v.selected)rows.push([{text:'✅ انتشار با همین تصویر و متن',callback_data:'webpost:a:'+v.capability}]);
    else if(!textOnly)rows.push([{text:'انتخاب این تصویر',callback_data:'webpost:i:'+v.capability}]);
-   rows.push([{text:'✏️ ویرایش متن',callback_data:'webpost:e:'+v.capability},{text:'ویرایش عنوان',callback_data:'webpost:t:'+v.capability}],[{text:'🖼 تصویر دلخواه',callback_data:'webpost:c:'+v.capability},{text:'کنار گذاشتن',callback_data:'webpost:r:'+v.capability}]);
+   rows.push([editButton(d,v.capability),{text:'ویرایش عنوان',callback_data:'webpost:t:'+v.capability}],[{text:'🖼 تصویر دلخواه',callback_data:'webpost:c:'+v.capability},{text:'کنار گذاشتن',callback_data:'webpost:r:'+v.capability}]);
    if(textOnly)rows.push([{text:'افزودن عکس یا لینک در پنل',url:SITE+'/admin/#auto-posts'}]);
    await telegram('editMessageReplyMarkup',{chat_id:target,message_id:v.control.message_id,reply_markup:{inline_keyboard:rows}});
   }}catch(e){
@@ -116,11 +132,15 @@ export function createTelegramEditorial({db,rpc,mutate,telegram,chat,owner,stora
   }
   const action=({a:'approve',r:'reject',e:'body',t:'title',c:'image'})[c.data[8]];
   if(['approved','publishing','verifying','published','publish_error'].includes(d.status)){await showState(d);if(d.status==='approved')background(wakeAndReport());return {outcome:'already_approved',draft_id:d.id,revision:d.revision};}
+  if(action==='body'&&panelEdit(d)){
+   await say('برای ویرایش همهٔ پاراگراف‌های این مطلب، متن کامل آن را در پنل باز کنید.',{inline_keyboard:[[editorLink]]});
+   return {outcome:'edit_in_panel',draft_id:d.id,revision:d.revision};
+  }
   const result=await rpc('preview_action',{p_hash:hash,p_message:c.message.message_id,p_owner:actor,p_action:action,p_chat:await chat()});
   await retire(d);
   if(action==='approve'){await say('✅ تأیید شما برای پست «'+d.content.title+'» ثبت شد. بررسی انتشار شروع می‌شود؛ پس از نمایش روی سایت، لینک نهایی را می‌فرستم.',{inline_keyboard:[[{text:'وضعیت انتشار',callback_data:'webpost:status:'+d.id}]]});background(wakeAndReport());return {outcome:'approved',draft_id:d.id,revision:d.revision};}
   if(action==='reject'){await say('پیش‌نویس «'+d.content.title+'» کنار گذاشته شد.');return {outcome:'rejected',draft_id:d.id,revision:d.revision};}
-  const instructions=action==='body'?'متن کامل جدید را در ۳ تا ۵ پاراگراف با یک خط خالی بین آن‌ها بفرستید.':action==='title'?'عنوان جدید را بفرستید.':'تصویر جدید را به‌صورت عکس بفرستید (نه فایل).';
+  const instructions=action==='body'?'متن کامل جدید را در '+paragraphRange(d)+' پاراگراف با یک خط خالی بین آن‌ها بفرستید.':action==='title'?'عنوان جدید را بفرستید.':'تصویر جدید را به‌صورت عکس بفرستید (نه فایل).';
   const prompt=await say(marker+'\n«'+d.content.title+'» · نسخهٔ '+d.revision+'\n'+instructions+'\nپاسخ بعدی فقط ویرایش همین پست است و آن را منتشر نمی‌کند. برای لغو /cancel را بفرستید.',{force_reply:true,selective:true});
   await db('gerami_editorial_telegram_sessions?chat_id=eq.'+await chat()+'&draft_id=eq.'+d.id+'&revision=eq.'+d.revision+'&session_id=eq.'+result.session_id,{prompt_message_id:prompt.message_id},'PATCH');
   return {outcome:'editing_'+action,draft_id:d.id,revision:d.revision};
@@ -140,7 +160,7 @@ export function createTelegramEditorial({db,rpc,mutate,telegram,chat,owner,stora
    const hash=await sha(bytes),key=d.id+'/'+hash+'.jpg';await storage('object/gerami-editorial/'+key,{method:'POST',headers:{'Content-Type':'image/jpeg','x-upsert':'true'},body:bytes});next.image='/assets/uploads/editorial-'+hash+'.jpg';next.media_path=key;next.cover_selected=true;next.selected_cover_id=null;next.cover_sha256=hash;next.source={...d.source,cover:{provider:'owner-upload',sha256:hash,label:'تصویر انتخابی پزشک'}};
   }else{
    const text=String(m.text||'').trim();if(s.field==='body')next.content.paragraphs=text.split(/\n\s*\n/).map(t=>t.trim()).filter(Boolean);else next.content.title=text;
-   try{next.content=validateCopy(next.content);}catch{await say(s.field==='body'?'متن ذخیره نشد. لطفاً متن کامل را در ۳ تا ۵ پاراگراف مفید با یک خط خالی بینشان بفرستید. برای لغو /cancel بزنید.':'عنوان ذخیره نشد؛ یک عنوان کوتاه و ساده بفرستید.');return {outcome:'edit_validation_failed'};}
+   try{next.content=validateCopy(next.content,d.source?.audience);}catch{await say(s.field==='body'?'متن ذخیره نشد. لطفاً متن کامل را در '+paragraphRange(d)+' پاراگراف مفید با یک خط خالی بینشان بفرستید. برای لغو /cancel بزنید.':'عنوان ذخیره نشد؛ یک عنوان کوتاه و ساده بفرستید.');return {outcome:'edit_validation_failed'};}
   }
   next.snapshot_hash=await snapshot(next);
   const saved=await rpc('save_telegram',{p_chat:target,p_owner:actor,p_session:s.session_id,p_reply:m.reply_to_message?.message_id||null,p_data:{content:next.content,image:next.image,media_path:next.media_path||null,snapshot_hash:next.snapshot_hash,...(s.field==='image'?{cover_reset:true,cover_custom:true,cover_sha256:next.cover_sha256}:{})}});

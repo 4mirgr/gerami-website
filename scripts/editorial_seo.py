@@ -40,7 +40,7 @@ def generate(root,output):
   if urlsplit(url).scheme!='https':return ''
   title=source.get('title') or url
   en=source.get('title_en') or (url if re.search(r'[\u0600-\u06ff]',title) else title)
-  return '<p class="article-source"><a rel="noopener noreferrer" href="'+escape(url)+'">'+label(title,en)+'</a></p>'
+  return '<li><a rel="noopener noreferrer" href="'+escape(url)+'">'+label(title,en)+'</a></li>'
  template=(root/'pages/services.html').read_text().replace('data-page="services"','data-page="editorial"')
  # Nested generated paths need root-relative owned resources, never ../css or pages.
  template=re.sub(r'((?:href|src)=")\.\./',r'\1/',template)
@@ -78,7 +78,9 @@ def generate(root,output):
   text=re.sub(r'<main\b.*?</main>',lambda _:main,text,count=1,flags=re.S)
   graph=[{'@type':'BreadcrumbList','itemListElement':[{'@type':'ListItem','position':i+1,'name':n,'item':SITE+u} for i,(n,_,u) in enumerate([('خانه','Home','/'),*crumbs])]}]
   if article:
-   node={'@type':'Article','headline':title,'description':description[:240],'inLanguage':'fa-IR' if article.get('title_fa') else 'en','mainEntityOfPage':SITE+path,'datePublished':article.get('published_at'),'citation':'Harrison 2025' if article.get('source_topic_id') else [s.get('title','') for s in article.get('sources',[])]}
+   node={'@type':'Article','headline':title,'description':description[:240],'inLanguage':'fa-IR' if article.get('title_fa') else 'en','mainEntityOfPage':SITE+path,'datePublished':article.get('published_at')}
+   if article.get('sources'):
+    node['citation']=[{'@type':'CreativeWork','name':s['title'],'url':s['url']} for s in article['sources']]
    if author:node['author']=author
    node['audience']={'@type':'Audience','audienceType':audience_names.get(article.get('audience'),audience_names['patients'])[1]}
    if article.get('image'):node['image']=SITE+article['image'] if article['image'].startswith('/') else article['image']
@@ -188,8 +190,8 @@ def generate(root,output):
   if len(copies)>1 or re.search(r'(?m)^#|^>|^[-*] |^\d+\. |\*|\]\(|`',body):
    encoded=json.dumps(copies,ensure_ascii=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
    markup+='<script type="application/json" id="article-copies">'+encoded+'</script>'
-  if p.get('source_topic_id'):markup+='<p class="article-source">'+label('منبع:','Source:')+' <span lang="en" dir="ltr">Harrison 2025</span></p>'
-  else:markup+=''.join(map(source_link,p.get('sources',[])))
+  if p.get('sources'):
+   markup+='<section class="article-source"><h2>'+label('منابع','Sources')+'</h2><ul>'+''.join(map(source_link,p['sources']))+'</ul></section>'
   if p.get('hashtags'):markup+='<p class="article-tags">'+label(' '.join(p['hashtags']),' '.join(p.get('hashtags_en') or [tag for tag in p['hashtags'] if tag.isascii()]))+'</p>'
   crumbs=[('همه مطالب','All articles','/pages/blog')]
   if p.get('source_topic_id'):

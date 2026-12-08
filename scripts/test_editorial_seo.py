@@ -8,11 +8,22 @@ class EditorialSEO(unittest.TestCase):
    root=Path(folder)/'root';out=Path(folder)/'site';root.mkdir();out.mkdir()
    shutil.copytree(ROOT/'content',root/'content');(root/'pages').mkdir();shutil.copy2(ROOT/'pages/services.html',root/'pages/services.html');(root/'js').mkdir();shutil.copy2(ROOT/'js/theme.js',root/'js/theme.js');(root/'backend/editorial/functions/gerami-editorial').mkdir(parents=True);shutil.copy2(ROOT/'backend/editorial/functions/gerami-editorial/taxonomy.json',root/'backend/editorial/functions/gerami-editorial/taxonomy.json')
    base={'status':'published','audience':'patients','topic':'asthma','source_topic_id':'pulm-asthma','category':'ریه / آسم','title_fa':'آسم <script>bad()</script>','title_en':'','body_fa':'توضیح روشن درباره\u0654 آسم و شیو\u06c0 تأیید.\n\nمراقبت روزانه با راهنمایی پزشک.','body_en':'','author':'دکتر امیرهوشنگ گرامی','image':'https://example.test/cover.jpg','published_at':'2026-11-22','sources':[{'title':'Harrison 2025','url':'https://accessmedicine.mhmedical.com/'}],'hashtags':['#آسم','#سلامت'],'editorial_hash':'a'*64}
-   posts=[dict(base,slug='asthma-first'),dict(base,slug='asthma-second',audience='professional',title_en='Clinical asthma',body_en='## Summary\n\nClinical assessment and treatment.',image='https://example.test/spirometry.webp',image_alt='آزمون ریه',image_alt_en='A patient during spirometry.'),dict(base,slug='manual-asthma',source_topic_id='',author='Guest Author'),dict(base,slug='manual-specialty',source_topic_id='',topic='pulmonology'),dict(base,slug='private-draft',status='draft')];(root/'content/articles.json').write_text(json.dumps({'articles':posts}));generate(root,out)
+   clinical_sources=[{'title':'راهنمای بالینی','title_en':'Clinical guideline','url':'https://example.test/guidance'},
+                     {'title':'Clinical evidence review','url':'https://example.test/review'}]
+   posts=[dict(base,slug='asthma-first'),dict(base,slug='asthma-second',audience='professional',sources=clinical_sources,title_en='Clinical asthma',body_en='## Summary\n\nClinical assessment and treatment.',image='https://example.test/spirometry.webp',image_alt='آزمون ریه',image_alt_en='A patient during spirometry.'),dict(base,slug='manual-asthma',source_topic_id='',author='Guest Author'),dict(base,slug='manual-specialty',source_topic_id='',topic='pulmonology'),dict(base,slug='private-draft',status='draft')];(root/'content/articles.json').write_text(json.dumps({'articles':posts}));generate(root,out)
    first=out/'articles/pulmonology/asthma/asthma-first/index.html';self.assertTrue(first.exists());text=first.read_text();self.assertIn('توضیح روشن درباره آسم و شیوه تأیید.',text);self.assertIn('Harrison 2025',text);self.assertNotIn('<script>bad()</script>',text);self.assertIn('application/ld+json',text);self.assertIn('BreadcrumbList',text);self.assertIn('name="editorial-snapshot" content="'+'a'*64+'"',text);self.assertIn('name="editorial-slug" content="asthma-first"',text);self.assertIn('/articles/pulmonology/asthma/asthma-first/',text);self.assertNotIn('../css/',text)
    dated=(out/'articles/pulmonology/asthma/asthma-first/index.html').read_text()
    self.assertIn('datetime="2026-11-22" dir="auto" data-fa="۱ آذر ۱۴۰۵" data-en="November 22, 2026"',dated)
-   self.assertIn('ویژه پزشکان',(out/'articles/pulmonology/asthma/asthma-second/index.html').read_text())
+   clinical=(out/'articles/pulmonology/asthma/asthma-second/index.html').read_text()
+   self.assertIn('ویژه پزشکان',clinical)
+   references=re.search(r'<section class="article-source">(.*?)</section>',clinical,re.S).group(1)
+   self.assertIn('data-en="Sources"',references)
+   self.assertIn('data-fa="راهنمای بالینی" data-en="Clinical guideline"',references)
+   graph=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',clinical,re.S).group(1))['@graph']
+   citations=next(item['citation'] for item in graph if item['@type']=='Article')
+   self.assertEqual(citations,[{'@type':'CreativeWork','name':src['title'],'url':src['url']} for src in clinical_sources])
+   for src in clinical_sources:self.assertIn('href="'+src['url']+'"',references)
+   self.assertNotIn('Harrison 2025',clinical)
    from physician_profile import PERSON, profile_markup
    person=json.loads(profile_markup('about').split('>',1)[1].split('</script>')[0])['@graph'][1]
    self.assertEqual(person['@id'],PERSON)

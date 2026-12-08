@@ -1,8 +1,34 @@
 import assert from 'node:assert/strict';
-import {validateCopy,sourceText,validImage,oidcClaims,stable,sha} from '../backend/editorial/functions/gerami-editorial/core.mjs';
+import {validateEnglish} from '../backend/editorial/functions/gerami-editorial/english.mjs';
+import {validateCopy,publicArticle,sourceText,validImage,oidcClaims,stable,sha} from '../backend/editorial/functions/gerami-editorial/core.mjs';
 const paragraph='فشار خون گاهی بدون نشانه بالا می‌رود. اندازه‌گیری درست و پیگیری منظم کمک می‌کند وضعیت بدن را بهتر بشناسیم و برای مراقبت تصمیم بگیریم.';
 const value={title:'فشار خون را جدی بگیریم',summary:'اندازه‌گیری منظم برای شناخت فشار خون کمک‌کننده است.',paragraphs:[paragraph,paragraph,paragraph],tags:['فشار خون','قلب'],hashtags:['فشار خون','سلامت']};
 assert.equal(validateCopy(value).hashtags[0],'#فشار_خون');
+const clinical={...value,paragraphs:Array.from({length:8},(_,i)=>'ECG '+i+' '+paragraph.repeat(5))};
+const ref={title:'Clinical guideline',url:'https://example.org/guideline'};
+assert.deepEqual(validateCopy(clinical,'professional').paragraphs,clinical.paragraphs);
+assert.deepEqual(validateCopy(value,'professional'),validateCopy(value));
+assert.throws(()=>validateCopy(clinical,'patients'),/paragraph_count/);
+assert.throws(()=>validateCopy({...clinical,paragraphs:clinical.paragraphs.concat(clinical.paragraphs)},'professional'),/paragraph_count/);
+assert.throws(()=>validateCopy({...clinical,paragraphs:clinical.paragraphs.map(p=>p.repeat(3))},'professional'),/invalid_text_paragraph/);
+assert.throws(()=>validateCopy({...clinical,paragraphs:clinical.paragraphs.map(p=>p.repeat(2))},'professional'),/body_length/);
+const edition={content:clinical,slug:'clinical-test',snapshot_hash:'unchanged',source:{audience:'professional',clinical_format:'bedside-review-v1',clinical_references:[{...ref,private_id:'internal'}]}};
+assert.deepEqual(publicArticle(edition).sources,[ref]);
+assert.equal(publicArticle(edition).body_fa,clinical.paragraphs.join('\n\n'));
+assert.equal(publicArticle(edition).editorial_hash,'unchanged');
+assert.throws(()=>publicArticle({...edition,source:{audience:'professional',clinical_format:'bedside-review-v1'}}),/invalid_clinical_references/);
+assert.throws(()=>publicArticle({...edition,source:{audience:'professional',clinical_references:[{...ref,url:'https://private@example.org/'}]}}),/invalid_clinical_references/);
+assert.equal(publicArticle({...edition,content:value,source:{audience:'professional'}}).sources[0].title,'Harrison 2025');
+const translationSource={audience:'professional',title:'ارزیابی بالینی',image_alt:'نمودار',hashtags:[],
+ paragraphs:Array.from({length:8},()=> 'گزارش HbA1c و مقدار گلوکز با واحد mg/dL را در این بیمار بررسی کنید.')};
+const english={title:'Clinical assessment',image_alt:'Chart',hashtags:[],paragraphs:translationSource.paragraphs.map(()=> 'Review the HbA1c report and the glucose concentration in mg/dL for this patient.')};
+assert.equal(validateEnglish(translationSource,english).body_en,english.paragraphs.join('\n\n'));
+for(const alteration of [['HbA1c','A1 test'],['mg/dL','mg/L']]){
+ const changed=english.paragraphs.slice();changed[7]=changed[7].replace(...alteration);
+ assert.throws(()=>validateEnglish(translationSource,{...english,paragraphs:changed}),/translation_invalid/);
+}
+
+
 const longestTag=validateCopy({...value,hashtags:['a'.repeat(45),'سلامت']});
 assert.deepEqual(validateCopy(longestTag),longestTag);
 assert.throws(()=>validateCopy({...value,hashtags:['فشار خون','#فشار_خون']}),/invalid_tags/);
