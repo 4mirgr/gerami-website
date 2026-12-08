@@ -37,6 +37,18 @@ class IntmedSharedAdapter(unittest.TestCase):
         self.assertIn('/js/intmed-shared-session.mjs?v=fedcba9876543210',result)
         self.assertIn('/css/intmed-shared-session.css?v=aabbcc0011223344',result)
 
+    def test_workshop_model_loads_before_app_without_accepting_unknown_scripts(self):
+        names=list(SCRIPT_FILES)
+        self.assertEqual(names[names.index('js/intmed-workshop.js')+1], 'js/intmed-app.js')
+        make=lambda paths: '<head></head><body><div class="login-gate" id="loginGate" dir="rtl" lang="fa">'+''.join('<script src="'+name+'?v=abc123"></script>' for name in paths)+'</body>'
+        result=patch_index(make(names))
+        actual=json.loads(result.split('id="intmed-shared-scripts">')[1].split('</script>')[0])
+        self.assertEqual([x.split('?')[0] for x in actual], names)
+        bad_orders=[names+['js/unreviewed.js'],names+['js/intmed-workshop.js'],[name for name in names if name!='js/intmed-workshop.js']]
+        reordered=names.copy();a=reordered.index('js/intmed-workshop.js');reordered[a],reordered[a+1]=reordered[a+1],reordered[a];bad_orders.append(reordered)
+        for order in bad_orders:
+            with self.assertRaises(ValueError): patch_index(make(order))
+
     def test_pwa_registration_still_runs_when_bootstrap_finishes_after_load(self):
         original="(function(){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(){}).catch(function(){});});})();"
         patched=patch_pwa(original)
