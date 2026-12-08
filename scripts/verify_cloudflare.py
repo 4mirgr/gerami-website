@@ -75,8 +75,15 @@ for path in ('index.html', 'projects.html', 'pages/projects.html', 'aus/index.ht
         errors.append(f'{path}: project buttons must stay on the preview/production origin')
     if path == 'projects.html' and assets.canonical != ['https://drgerami-md.ir/projects']:
         errors.append('Storefront canonical must match /projects')
-    if path == 'respiratory/spirometry/index.html' and assets.canonical != ['https://drgerami-md.ir/respiratory/spirometry/']:
-        errors.append(f'{path}: expected the published course as its canonical URL')
+    if path == 'respiratory/spirometry/index.html':
+        if assets.canonical != ['https://drgerami-md.ir/respiratory/spirometry/']:
+            errors.append(f'{path}: expected the published course as its canonical URL')
+        for style in ('styles.css', 'notebook.css'):
+            stylesheet = file.parent / style
+            if stylesheet.is_file():
+                version = digest(stylesheet).hex()[:12]
+                if f'./{style}?v={version}' not in assets.refs:
+                    errors.append(f'{path}: {style} URL must carry its content fingerprint')
 
 # IntMed retains original bytes except the scoped worker and reviewed account
 # adapter. Reconstruct the expected public files from the pinned source.

@@ -19,7 +19,7 @@
   },
   "spirometry": {
     "repository": "https://github.com/4mirgr/spiromery.git",
-    "commit": "9da36e0a046d32081d78116c606e37ffe191d346",
+    "commit": "d877a6486d280d752d09dbd0f2665766ac385786",
     "public_directory": ".",
     "mount": "respiratory/spirometry"
   },
