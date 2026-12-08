@@ -51,8 +51,9 @@ try{
   assert.deepEqual(recorded,[{surface:'appointments',provider:'snapp'}]);
   await pg.goBack();await consent.uncheck();
  }finally{await booking.close();}
- const spirometry=await browser.newPage({viewport:{width:390,height:844}});
+ const spirometryContext=await browser.newContext({viewport:{width:390,height:844}});
  try{
+  const spirometry=await spirometryContext.newPage();
   const appFailures=[];
   spirometry.on('pageerror',error=>appFailures.push(error.message));
   spirometry.on('response',response=>{if(response.status()>=400)appFailures.push(response.url());});
@@ -87,8 +88,17 @@ try{
   assert.equal(await spirometry.locator('html').getAttribute('lang'),'fa');
   assert.equal(await spirometry.locator('html').getAttribute('dir'),'rtl');
   assert.equal(spirometry.url(),chapterUrl);
+  const secondTab=await spirometryContext.newPage();
+  try{
+   const courseUrl=origin+'/respiratory/spirometry/#course';
+   await secondTab.goto(courseUrl);
+   await secondTab.locator('progress[value="0"]').waitFor();
+   await spirometry.goto(courseUrl+'/volumes');
+   await spirometry.locator('#lesson-quiz [data-answer="1"]').click();
+   await secondTab.locator('progress[value="1"]').waitFor();
+  }finally{await secondTab.close();}
   assert.deepEqual(appFailures,[]);
- }finally{await spirometry.close();}
+ }finally{await spirometryContext.close();}
  // Navigation must paint while every request after the HTML is still pending.
  // This reproduces mobile blank screens caused by a stalled stylesheet before
  // the synchronous theme bootstrap, without treating an aborted file as a pass.
