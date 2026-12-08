@@ -9,7 +9,7 @@ import json
 import re
 
 ADAPTED_FILES=('index.html','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-support.js','js/intmed-login.js','js/intmed-pwa.js')
-SCRIPT_FILES=('config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-app.js','js/intmed-pwa.js')
+SCRIPT_FILES=('config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-workshop.js','js/intmed-app.js','js/intmed-pwa.js')
 
 
 def _once(source,needle,replacement):

@@ -2,7 +2,7 @@
 import {accountAPI,getSession,changed} from './account-client.mjs';
 
 const NEXT='/intmed/',REAUTH_KEY='intmed_shared_reauth';
-const SCRIPT_NAMES=['config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-app.js','js/intmed-pwa.js'];
+const SCRIPT_NAMES=['config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-workshop.js','js/intmed-app.js','js/intmed-pwa.js'];
 const messages={
  sign_in_required:['برای ورود از حساب مشترک سایت استفاده کنید.','Sign in with your shared website account.'],
  intmed_access_pending:['حساب سایت معتبر است؛ دسترسی آموزشی IntMed هنوز تایید نشده یا معلق است.','Your website account is valid. IntMed educational access is awaiting approval or is suspended.'],
