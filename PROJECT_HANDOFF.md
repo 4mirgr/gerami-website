@@ -958,3 +958,12 @@ The editorial inbox keeps approved, publishing, verifying and failed editions vi
 The owner replaced folded section outlines with a simple heading baseline and gold accent. The homepage lists audience names in gold-bordered labels above each rail. Article counts remain in the filterable archive.
 
 Article sheets and the toolbar share their responsive outer width. Cover images scale in proportion and the centered prose column retains its reading measure.
+
+
+## Prepared Workshop and scheduled Education (2026-12-08)
+
+IntMed source candidate `420016899be2adc938ecf1a646f43ebaeb47d2a8` moves owner-private reference material into prepared topic editions in Library & Workshop. Scheduled Education plans remain separate; existing notes, locked attempts and original sessions are preserved. The current edition supplies independent Persian prose and stable-ID English overlays. Earlier materials and study history remain explicitly accessible. All existing non-IntMed pins are preserved.
+
+The new adapter resolves only the active account bucket and never adds private lesson data to public assets. Private PNG figures stay private. Source audit metadata is separate from learner prose; image attribution is retained separately. The generator preserves all live version-8 safeguards and adds Workshop-first instructions. The earlier public editorial checkpoint corrects source-process narration in existing hematology/osteoporosis text without replacing canonical lesson IDs.
+
+Release gates require the complete exact-source CI, complete root browser and fresh combined Cloudflare build, then successful production deployment. Only after code is active does an owner-bound atomic merge add Workshop topic records/display revisions and four course location flags. The private payload and migration/release receipts remain outside Git. This checkpoint does not assert that the pending deployment or private merge has already completed.
