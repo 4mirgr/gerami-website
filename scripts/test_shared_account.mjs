@@ -108,3 +108,53 @@ try{
  assert.equal((await invoke('unknown')).status,404);
  console.log('PASS shared account: same-origin CSRF, existing username Auth, server roles, HttpOnly tokens, live revocation, retryable logout and disabled Google.');
 }finally{globalThis.fetch=realFetch;}
+
+// The account transport must terminate when a mobile connection stalls after
+// headers, and older PWA browsers must not require AbortSignal.timeout.
+const {accountFetchJSON,accountAPI}=await import('../js/account-client.mjs');
+const nativeAbortSignal=globalThis.AbortSignal,nativeAbortController=globalThis.AbortController,nativeNavigator=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+let transportCalls=[];
+try{
+ globalThis.AbortSignal=undefined;
+ globalThis.fetch=async(path,options)=>{transportCalls.push({path,options});return Response.json({authenticated:true});};
+ const value=await accountFetchJSON('/api/account/session',{credentials:'same-origin'},1000);
+ assert.equal(value.data.authenticated,true);assert(transportCalls[0].options.signal,'Older browsers use the AbortController signal');
+ globalThis.AbortSignal=nativeAbortSignal;
+ let bodyController;
+ globalThis.fetch=async()=>new Response(new ReadableStream({start(controller){bodyController=controller;controller.enqueue(new TextEncoder().encode('{"authenticated":'));}}),{headers:{'Content-Type':'application/json'}});
+ await assert.rejects(()=>accountFetchJSON('/api/account/session',{},15),error=>error.code==='network_timeout'&&error.status===503,'Deadline covers the response body rather than headers only');bodyController.close();
+ transportCalls=[];
+ globalThis.fetch=async(path,options)=>{transportCalls.push({path,options});return transportCalls.length===1?Response.json({error:'account_unavailable'},{status:503}):Response.json({authenticated:true});};
+ assert.equal((await accountFetchJSON('/api/account/session')).data.authenticated,true);assert.equal(transportCalls.length,2,'A transient read is retried once');
+ for(const [status,headers,body,expected]of [[403,{'cf-mitigated':'challenge','Content-Type':'text/html'},'<html>challenge</html>','network_challenge'],[200,{'Content-Type':'text/html'},'<html>captive portal</html>','network_challenge']]){
+  transportCalls=[];globalThis.fetch=async(path,options)=>{transportCalls.push({path,options});return new Response(body,{status,headers});};
+  await assert.rejects(()=>accountAPI('login',{identity:'synthetic',password:'synthetic-password'}),error=>error.code===expected&&error.status===503);assert.equal(transportCalls.length,1,'An ambiguous password POST is never replayed');
+ }
+ transportCalls=[];globalThis.fetch=async(path,options)=>{transportCalls.push({path,options});return Response.json({error:'account_rejected'},{status:401});};
+ await assert.rejects(()=>accountAPI('login',{identity:'synthetic',password:'incorrect'}),error=>error.message==='account_rejected'&&error.status===401);assert.equal(transportCalls.length,1,'Rejected credentials are not retried');
+ await assert.rejects(()=>accountFetchJSON('https://other.example/api/account/session'),error=>error.code==='invalid_path');
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request:(_name,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true}))}}});
+ const nativeSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...rest)=>nativeSetTimeout(fn,ms===12000?10:ms,...rest);
+ try{await assert.rejects(()=>accountAPI('session'),error=>error.code==='network_busy'&&error.status===503,'A suspended tab cannot hold the cross-tab session lock forever');}finally{globalThis.setTimeout=nativeSetTimeout;}
+ // A lock implementation that ignores abort must also be bounded, and it
+ // must not run a queued credential submission after its failure was shown.
+ let lateGrant;transportCalls=[];
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request:(_name,_options,callback)=>new Promise(resolve=>{lateGrant=()=>resolve(callback());})}}});
+ globalThis.AbortController=undefined;
+ const fastTimer=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...rest)=>fastTimer(fn,ms===12000?10:ms,...rest);
+ try{await assert.rejects(()=>accountAPI('login',{identity:'synthetic',password:'never-send-after-timeout'}),error=>error.code==='network_busy');}finally{globalThis.setTimeout=fastTimer;globalThis.AbortController=nativeAbortController;}
+ assert.throws(()=>lateGrant(),error=>error.code==='network_busy');assert.equal(transportCalls.length,0,'A late lock grant does not send the password');
+ console.log('PASS account transport: bounded full-body reads, older PWA compatibility, safe GET retry, explicit challenge errors, no credential replay and bounded cross-tab lock.');
+}finally{
+ globalThis.fetch=realFetch;globalThis.AbortSignal=nativeAbortSignal;globalThis.AbortController=nativeAbortController;
+ if(nativeNavigator)Object.defineProperty(globalThis,'navigator',nativeNavigator);else delete globalThis.navigator;
+}
+
+for(const method of ['GET','HEAD'])for(const path of ['/intmed','/intmed/','/intmed/index.html','/pages/account.html?next=%2Fintmed%2F&mode=login&token=must-not-transfer']){
+ const result=await gate({request:new Request('https://gerami-website.pages.dev'+path,{method}),env:{},next:()=>new Response('unexpected')});assert.equal(result.status,302);const target=result.headers.get('Location');assert(target.startsWith('https://drgerami-md.ir/'));assert(target.endsWith('#'),'An explicit empty fragment prevents inherited bearer/recovery fragments');assert(!target.includes('must-not-transfer'));assert.match(result.headers.get('Cache-Control'),/no-store/);
+}
+for(const host of ['preview.gerami-website.pages.dev','gerami-website-preview.pages.dev','drgerami-md.ir']){
+ const result=await gate({request:new Request('https://'+host+'/intmed/'),env:{},next:()=>new Response('unchanged')});assert.equal(await result.text(),'unchanged','Preview and canonical origins are not rewritten');
+}
+const oldPost=await gate({request:new Request('https://gerami-website.pages.dev/intmed/',{method:'POST',body:'never-forward'}),env:{},next:()=>new Response('original-origin')});assert.equal(await oldPost.text(),'original-origin','Credentials/writes are never redirected across origins');
+console.log('PASS legacy PWA entry: exact production host only, GET/HEAD document repair, no query/token propagation and no POST replay.');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {intmedSharedText} from '../js/intmed-shared-session.mjs';
 
-for(const key of ['sign_in_required','intmed_access_pending','account_changed','account_unavailable','invalid_path','invalid_response','invalid_script_contract','script_unavailable','session_expired','session_unverifiable','checking','heading','tagline','loading','attention','account','projects','retry','boot_failed','request_failed']){
+for(const key of ['sign_in_required','intmed_access_pending','account_changed','account_unavailable','network_timeout','network_busy','network_challenge','checking_access','loading_app','starting_app','invalid_path','invalid_response','invalid_script_contract','script_unavailable','session_expired','session_unverifiable','checking','heading','tagline','loading','attention','account','projects','retry','boot_failed','request_failed']){
  assert(/[\u0600-\u06ff]/.test(intmedSharedText(key,'fa')));
  assert(!/[\u0600-\u06ff]/.test(intmedSharedText(key,'en')),key+' must have fully English copy');
 }
@@ -43,6 +43,21 @@ if(process.argv.includes('--browser')){
   await page.waitForFunction(()=>document.documentElement.lang==='fa');
   releaseSession();await page.waitForURL(/\/pages\/account.html\?next=%2Fintmed%2F/);
   assert.equal(await page.evaluate(()=>localStorage.getItem('ahg-lang')),'fa');
+  // A real legacy installation starts on the owned domain without carrying
+  // credentials or querying the old origin's account boundary.
+  const legacy=await browser.newPage();let legacyAPICalls=0;
+  await legacy.route('https://gerami-website.pages.dev/**',async route=>{const url=new URL(route.request().url());if(modules[url.pathname])return route.fulfill({contentType:'text/javascript',body:modules[url.pathname]});if(url.pathname.startsWith('/api/'))legacyAPICalls++;return route.fulfill({contentType:'text/html',body:'<!doctype html><script type="module" src="/js/intmed-shared-session.mjs"></script>'});});
+  await legacy.route('https://drgerami-md.ir/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Canonical entry fixture</h1>'}));
+  await legacy.goto('https://gerami-website.pages.dev/intmed/?token=do-not-transfer#access_token=do-not-transfer');await legacy.waitForURL('https://drgerami-md.ir/intmed/#');assert.equal(legacyAPICalls,0);assert(!legacy.url().includes('do-not-transfer'));await legacy.close();
+  // A stalled script used to leave "checking account" forever. Preloads may
+  // download in parallel, but execution remains in the reviewed strict order.
+  const stalled=await browser.newPage();await stalled.clock.install();await stalled.addInitScript(()=>{AbortSignal.timeout=undefined;localStorage.setItem('ahg-lang','en');});
+  const paths=/const SCRIPT_NAMES=(\[[^;]+\]);/.exec(modules['/js/intmed-shared-session.mjs'])[1].replaceAll("'",'"');let releaseConfig,holdConfig=true;const configHeld=new Promise(resolve=>releaseConfig=resolve),assetRequests=[];const fixtureAccount={id:'synthetic-owner',role:'user'};
+  await stalled.route('https://asset-stall.test/**',async route=>{const url=new URL(route.request().url());if(modules[url.pathname])return route.fulfill({contentType:'text/javascript',body:modules[url.pathname]});if(url.pathname==='/api/account/session')return route.fulfill({json:{authenticated:true,account:fixtureAccount}});if(url.pathname==='/api/intmed/session')return route.fulfill({json:{account:fixtureAccount,profile:{approved:true,rejected:false}}});if(url.pathname.startsWith('/intmed/')&&url.pathname!=='/intmed/'){assetRequests.push(url.pathname);if(url.pathname==='/intmed/config.js'&&holdConfig)await configHeld;const body=url.pathname==='/intmed/config.js'?'window.IntMedBackend={resumeSignIn:async()=>({session:{user:{id:"synthetic-owner"}}})};':'window.__executed=(window.__executed||[]).concat('+JSON.stringify(url.pathname)+');';return route.fulfill({contentType:'text/javascript',body}).catch(()=>{});}return route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><div id="appRoot" style="display:none">private</div><div id="loginGate">native</div><script type="application/json" id="intmed-shared-scripts">'+paths+'</script><script type="module" src="/js/intmed-shared-session.mjs"></script>'});});
+  await stalled.goto('https://asset-stall.test/intmed/',{waitUntil:'domcontentloaded'});await stalled.getByText('Loading your learning panel…').waitFor();await stalled.waitForFunction(()=>document.querySelectorAll('link[rel=preload][as=script]').length===15);
+  assert.equal(await stalled.evaluate(()=>window.__executed?.length||0),0,'Prefetched code does not execute out of order while the first script is stalled');
+  await stalled.clock.fastForward(20001);await stalled.getByText('The application files did not finish loading. Please try again.').waitFor();assert.equal(await stalled.locator('#appRoot').isVisible(),false);assert.equal(await stalled.getByRole('progressbar').count(),0);assert.equal(await stalled.getByRole('button',{name:'Try again'}).count(),1);assert(assetRequests.length>=15,'The verified public assets begin downloading in parallel');
+  holdConfig=false;releaseConfig();await stalled.getByRole('button',{name:'Try again'}).click();await stalled.waitForFunction(()=>window.INTMED_SHARED_AUTH?.session?.user?.id==='synthetic-owner'&&!document.getElementById('intmed-shared-status'));await stalled.locator('#appRoot').waitFor({state:'visible'});assert.equal(await stalled.locator('#intmed-shared-status').count(),0);await stalled.close();
   console.log('PASS shared gate browser: pending/unavailable/checking, complete English labels, local language toggle/persistence without API calls, hidden private UI and unchanged anonymous account redirect.');
  }finally{await browser.close();}
 }

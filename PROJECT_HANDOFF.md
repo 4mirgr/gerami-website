@@ -1,3 +1,30 @@
+## Bounded IntMed entry and unified subjects · 2026-12-09
+
+The IntMed source pin is `1ae8cb89b8c32e28c968b1408b5824bcbda8783f`. Education and
+the dashboard now show one entry per subject, with plain bilingual names. The old
+nephrology exam plan and full library remain intact inside Nephrology. Each subject
+can open a scoped date/budget/start-time planner; only explicit submission creates a
+plan. Notes, original IDs, locked attempts and existing schedules are not rewritten.
+
+The user reports a successful login followed by a stuck access/loading gate on MCI
+without VPN. Live provider reads were healthy and a real delta save returned200;
+carrier attribution is unavailable. The fixed, reproducible code paths were an
+unbounded script wait, unbounded cross-tab lock acquisition and newer-only timeout
+APIs. First-party JSON deadlines now include bodies; lock and asset waits terminate;
+only safe transient GETs retry once. Credential/refresh writes are never replayed.
+Validated assets preload in parallel and execute in the existing strict order.
+
+The exact old production `gerami-website.pages.dev` IntMed/account document entries
+repair to the owned domain. Preview hosts and POSTs are not redirected; no tokens,
+query credentials or cookies are transferred. An old installed origin that is itself
+unreachable still requires opening the owned URL. Neither carrier connectivity nor
+physical iPhone/MCI validation is claimed. Cloudflare security settings, RLS, roles,
+credentials and the database remain unchanged.
+
+Require complete exact-source CI and root browser/fresh combined/compiled checks,
+then successful Pages production and live entry-version verification. The release tag
+records actual completion. Other application pins are preserved.
+
 ## Physician editorial posts and clinical cover selection · 2026-12-08
 
 The automatic physician edition now builds a bedside case discussion from the pinned

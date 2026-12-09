@@ -1,33 +1,66 @@
 // Account credentials stay in Secure HttpOnly cookies, never localStorage.
 let pending,queue=Promise.resolve();
-// These exchanges can use two consecutive 12s provider deadlines before the
-// server returns the verified session or confirms the password change.
-// Recovery can also check an existing account before verifying the link.
 const twoStageRequests=new Set(['login','refresh','signup','password','google-connection','google-link']);
+const transportError=(code,status=503)=>Object.assign(new Error(code),{code,status});
+// One deadline covers headers AND the JSON body. Avoid requiring the newer
+// AbortSignal.timeout API in an already installed Safari/PWA.
+export async function accountFetchJSON(path,options={},timeoutMs=16000){
+ if(typeof path!=='string'||!/^\/api\/(?:account|intmed)\//.test(path)||/[\\\r\n#]/.test(path))throw transportError('invalid_path',400);
+ if(typeof AbortController!=='function')throw transportError('account_unavailable');
+ const method=(options.method||'GET').toUpperCase();
+ async function attempt(){
+  const controller=new AbortController();let timer;
+  const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(transportError('network_timeout'));},timeoutMs);});
+  try{return await Promise.race([(async()=>{
+   const response=await fetch(path,{...options,signal:controller.signal});
+   const type=response.headers.get('Content-Type')||'';
+   if(response.headers.get('cf-mitigated')==='challenge'||/text\/html/i.test(type))throw transportError('network_challenge');
+   let data;try{data=response.status===204?null:await response.json();}catch{if(controller.signal.aborted)throw transportError('network_timeout');throw transportError('invalid_response',502);}
+   return {response,data};
+  })(),expired]);}catch(error){
+   if(controller.signal.aborted)throw transportError('network_timeout');
+   if(error?.code&&['network_challenge','invalid_response'].includes(error.code))throw error;
+   throw transportError('account_unavailable');
+  }finally{clearTimeout(timer);}
+ }
+ // Never replay passwords, refreshes or other writes after an ambiguous result.
+ // A single read retry handles an interrupted mobile connection; timeouts and
+ // interactive challenges need an explicit retry and must not extend endlessly.
+ for(let retry=0;;retry++){
+  let value;
+  try{value=await attempt();}catch(error){if(method==='GET'&&retry===0&&error.code==='account_unavailable')continue;throw error;}
+  if(method==='GET'&&retry===0&&[502,503,504].includes(value.response.status))continue;
+  return value;
+ }
+}
 async function transport(path,body){
  const timeoutMs=path==='recovery-confirm'?42000:twoStageRequests.has(path.split('?')[0])?30000:16000;
- const controller=typeof AbortSignal.timeout==='function'?null:new AbortController();
- const timeout=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
- const signal=controller?controller.signal:AbortSignal.timeout(timeoutMs);
- try{
-  const response=await fetch('/api/account/'+path,{
-   method:body===undefined?'GET':'POST',
-   credentials:'same-origin',
-   cache:'no-store',
-   headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},
-   ...(body===undefined?{}:{body:JSON.stringify(body)}),
-   signal
-  });
-  const data=await response.json();
-  if(!response.ok){const error=new Error(data.error||'account_unavailable');error.status=response.status;throw error;}
-  return data;
- }finally{if(timeout!==null)clearTimeout(timeout);}
+ const {response,data}=await accountFetchJSON('/api/account/'+path,{
+  method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
+  headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},
+  ...(body===undefined?{}:{body:JSON.stringify(body)})
+ },timeoutMs);
+ if(!response.ok){const error=new Error(data?.error||'account_unavailable');error.status=response.status;throw error;}
+ return data;
+}
+async function withSessionLock(task){
+ if(!globalThis.navigator?.locks)return task();
+ const controller=typeof AbortController==='function'?new AbortController():null;let cancelled=false,timer;
+ const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{cancelled=true;controller?.abort();reject(transportError('network_busy'));},12000);});
+ try{const request=navigator.locks.request('gerami-account-session',controller?{signal:controller.signal}:{},()=>{
+  // Some older lock shims ignore AbortSignal. A callback granted after the
+  // reported timeout must never send a stale password or refresh request.
+  if(cancelled||controller?.signal.aborted)throw transportError('network_busy');
+  clearTimeout(timer);return task();
+ });
+ return await Promise.race([request,expired]);}
+ catch(error){if(cancelled||controller?.signal.aborted)throw transportError('network_busy');throw error;}
+ finally{clearTimeout(timer);}
 }
 export function accountAPI(path,body){
- // Provider settings are public and never read or update the session cookies.
+ // Provider settings never read or rotate the session cookies.
  if(path==='providers'&&body===undefined)return transport(path);
- const task=()=>globalThis.navigator?.locks?navigator.locks.request('gerami-account-session',()=>transport(path,body)):transport(path,body);
- const result=queue.then(task);queue=result.catch(()=>{});return result;
+ const result=queue.then(()=>withSessionLock(()=>transport(path,body)));queue=result.catch(()=>{});return result;
 }
 export function getSession(){
  if(pending)return pending;

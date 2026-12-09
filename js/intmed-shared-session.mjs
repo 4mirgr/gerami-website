@@ -1,5 +1,5 @@
 // Hosted IntMed consumes only safe identity metadata. JWTs stay in HttpOnly cookies.
-import {accountAPI,getSession,changed} from './account-client.mjs';
+import {accountAPI,getSession,changed,accountFetchJSON} from './account-client.mjs';
 
 const NEXT='/intmed/',REAUTH_KEY='intmed_shared_reauth';
 const SCRIPT_NAMES=['config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-workshop.js','js/intmed-app.js','js/intmed-pwa.js'];
@@ -7,6 +7,9 @@ const messages={
  sign_in_required:['برای ورود از حساب مشترک سایت استفاده کنید.','Sign in with your shared website account.'],
  intmed_access_pending:['حساب سایت معتبر است؛ دسترسی آموزشی IntMed هنوز تایید نشده یا معلق است.','Your website account is valid. IntMed educational access is awaiting approval or is suspended.'],
  account_changed:['حساب فعال تغییر کرده است؛ صفحه دوباره باز می‌شود.','The active account changed. The page will reopen.'],
+ network_timeout:['زمان پاسخ شبکه تمام شد. دوباره تلاش کنید.','The network response timed out. Please try again.'],
+ network_busy:['بررسی دیگری برای حساب در جریان است. دوباره تلاش کنید.','Another account check is still running. Please try again.'],
+ network_challenge:['درخواست در مسیر شبکه کامل نشد. از نشانی drgerami-md.ir دوباره تلاش کنید.','The network did not complete this request. Retry from drgerami-md.ir.'],
  account_unavailable:['ارتباط با سرویس حساب برقرار نشد. دوباره تلاش کنید.','The account service could not be reached. Please try again.'],
  invalid_path:['مسیر درخواست معتبر نیست.','The request path is invalid.'],
  invalid_response:['پاسخ سرویس حساب معتبر نیست. دوباره تلاش کنید.','The account service returned an invalid response. Please try again.'],
@@ -14,6 +17,9 @@ const messages={
  script_unavailable:['بارگیری فایل‌های برنامه کامل نشد. دوباره تلاش کنید.','The application files did not finish loading. Please try again.'],
  session_expired:['زمان نشست آموزشی تمام شده است. برای ادامه دوباره وارد حساب مشترک شوید.','Your study session has expired. Sign in to your shared account again to continue.'],
  session_unverifiable:['نشست آموزشی قابل بررسی نیست؛ از صفحه حساب دوباره وارد شوید.','Your study session could not be verified. Sign in again from the account page.'],
+ checking_access:['در حال بررسی دسترسی آموزشی…','Checking educational access…'],
+ loading_app:['در حال بارگیری پنل آموزشی…','Loading your learning panel…'],
+ starting_app:['در حال آماده‌سازی پنل شما…','Preparing your learning panel…'],
  checking:['در حال بررسی حساب سایت و مجوز آموزشی…','Checking your website account and educational access…'],
  heading:['به IntMed خوش آمدید','Welcome to IntMed'],account:['حساب کاربری سایت','Website account'],projects:['پروژه های آموزشی','Educational projects'],retry:['تلاش مجدد','Try again'],
  tagline:['همراه یادگیری پزشکی شما','Your medical learning companion'],loading:['در حال بررسی دسترسی','Checking your access'],attention:['وضعیت دسترسی','Access status'],
@@ -29,7 +35,7 @@ function hidePrivateUI(){const app=document.getElementById('appRoot');if(app)app
 function status(message,{retry,accountHref=accountURL()}={}){
  let region=document.getElementById('intmed-shared-status');
  if(!region){region=document.createElement('section');region.id='intmed-shared-status';region.className='login-gate';region.setAttribute('role','status');document.body.append(region);}
- const waiting=message==='checking';
+ const waiting=['checking','checking_access','loading_app','starting_app'].includes(message);
  region.hidden=false;region.style.display='flex';region.dataset.state=waiting?'loading':'attention';region.setAttribute('aria-busy',String(waiting));region.replaceChildren();
  const card=document.createElement('div');card.className='login-card shared-entry-card';
  const locale=language();document.documentElement.lang=locale;document.documentElement.dir=locale==='en'?'ltr':'rtl';
@@ -61,14 +67,12 @@ async function bridgeFetch(path,options={},owner,refreshed=false){
  const method=(options.method||'GET').toUpperCase();const headers={Accept:options.headers?.Accept||'application/json','X-Gerami-Expected-Subject':owner};
  if(options.headers?.Prefer)headers.Prefer=options.headers.Prefer;
  if(options.body!==undefined)headers['Content-Type']='application/json';
- let response;
- try{response=await fetch('/api/intmed'+path,{method,headers,credentials:'same-origin',cache:'no-store',redirect:'error',...(options.body===undefined?{}:{body:options.body}),signal:AbortSignal.timeout(40000)});}catch{throw error('account_unavailable',503);}
+ const {response,data:body}=await accountFetchJSON('/api/intmed'+path,{method,headers,credentials:'same-origin',cache:'no-store',redirect:'error',...(options.body===undefined?{}:{body:options.body})},40000);
  if(response.status===401&&!refreshed){
   const refreshedAccount=await accountAPI('refresh',{});
   if(refreshedAccount?.account?.id!==owner)throw error('account_changed',409);
   return bridgeFetch(path,options,owner,true);
  }
- let body;try{body=response.status===204?null:await response.json();}catch{throw error('invalid_response',502);}
  if(!response.ok)throw error(body?.error||body?.code||(response.status===401?'sign_in_required':'account_unavailable'),response.status);
  if(response.headers.get('X-Gerami-Subject')!==owner)throw error('account_changed',409);
  return body;
@@ -78,11 +82,23 @@ function readScripts(){
  if(!Array.isArray(paths)||paths.length!==SCRIPT_NAMES.length||paths.some((path,i)=>typeof path!=='string'||path.split('?')[0]!==SCRIPT_NAMES[i]||!/^[-a-z0-9/.]+(?:\?v=[a-f0-9]+)?$/.test(path)))throw error('invalid_script_contract');
  return paths;
 }
-const loadScript=path=>new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=NEXT+path;script.async=false;script.onload=resolve;script.onerror=()=>reject(error('script_unavailable'));document.body.append(script);});
+const loadScript=path=>new Promise((resolve,reject)=>{
+ const script=document.createElement('script');let settled=false;
+ const finish=err=>{if(settled)return;settled=true;clearTimeout(timer);script.onload=script.onerror=null;if(err){script.remove();reject(err);}else resolve();};
+ const timer=setTimeout(()=>finish(error('script_unavailable',503)),20000);
+ script.src=NEXT+path;script.async=false;script.onload=()=>finish();script.onerror=()=>finish(error('script_unavailable',503));document.body.append(script);
+});
+function preloadScripts(paths){return paths.map(path=>{const link=document.createElement('link');link.rel='preload';link.as='script';link.href=NEXT+path;document.head.append(link);return link;});}
+function repairLegacyOrigin(){
+ if(location.hostname!=='gerami-website.pages.dev')return false;
+ // A published old installation must start again on the owned domain. Cookies
+ // remain host-bound, and no query, recovery hash or bearer token is carried.
+ clearLegacyCredentials();clearUiAge();location.replace('https://drgerami-md.ir/intmed/#');return true;
+}
 let started=false,booting=false;
 export async function bootstrapIntmed(){
- if(started||booting)return;
- booting=true;let scriptsStarted=false;
+ if(started||booting||repairLegacyOrigin())return;
+ booting=true;let scriptsStarted=false,preloads=[];
  entryTheme();hidePrivateUI();clearLegacyCredentials();
  const fragment=new URLSearchParams(location.hash.slice(1));
  if(fragment.has('access_token')||fragment.has('refresh_token')){history.replaceState(null,'',location.pathname+location.search);booting=false;location.replace(accountURL('recover'));return;}
@@ -91,8 +107,8 @@ export async function bootstrapIntmed(){
   const account=await getSession();
   if(!account){location.replace(accountURL());return;}
   if(needsReauth(account)){location.replace(accountURL('login',true));return;}
-  const response=await fetch('/api/intmed/session',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Gerami-Expected-Subject':account.id},signal:AbortSignal.timeout(40000)});
-  const verified=await response.json();
+  status('checking_access');
+  const {response,data:verified}=await accountFetchJSON('/api/intmed/session',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Gerami-Expected-Subject':account.id}},40000);
   if(!response.ok)throw error(verified.error||'account_unavailable',response.status);
   if(verified.account?.id!==account.id||verified.profile?.approved!==true||verified.profile?.rejected===true)throw error('intmed_access_pending',403);
   const paths=readScripts();
@@ -135,8 +151,9 @@ export async function bootstrapIntmed(){
   };
   globalThis.INTMED_SHARED_AUTH=shared;
   try{if(sessionStorage.getItem('bp_user_id')!==owner)clearUiAge();sessionStorage.removeItem(REAUTH_KEY);}catch{}
-  scriptsStarted=true;
+  status('loading_app');preloads=preloadScripts(paths);scriptsStarted=true;
   for(const path of paths)await loadScript(path);
+  status('starting_app');
   // Verify once more before revealing the application, even if the native
   // login script's concurrent profile retry encountered a temporary failure.
   const resumed=await globalThis.IntMedBackend.resumeSignIn();
@@ -154,6 +171,6 @@ export async function bootstrapIntmed(){
   hidePrivateUI();
   if(err.status===401){location.replace(accountURL());return;}
   status(err.code||err.message||'boot_failed',{retry:err.status===403?null:scriptsStarted?()=>location.reload():bootstrapIntmed});
- }finally{booting=false;}
+ }finally{preloads.forEach(link=>link.remove());booting=false;}
 }
 if(typeof document!=='undefined'&&/^\/intmed(?:\/|$)/.test(location.pathname))void bootstrapIntmed();

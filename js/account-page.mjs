@@ -80,6 +80,9 @@ function confirmSignupPassword(){signupConfirmation.setCustomValidity(signupConf
 signupPassword.addEventListener('input',confirmSignupPassword);signupConfirmation.addEventListener('input',confirmSignupPassword);
 new MutationObserver(confirmSignupPassword).observe(root,{attributes:true,attributeFilter:['lang']});
 const errors={
+ network_timeout:['زمان پاسخ شبکه تمام شد. دوباره تلاش کنید.','The network response timed out. Please try again.'],
+ network_busy:['بررسی دیگری برای حساب در جریان است. دوباره تلاش کنید.','Another account check is still running. Please try again.'],
+ network_challenge:['درخواست ورود در مسیر شبکه کامل نشد. از نشانی drgerami-md.ir دوباره تلاش کنید.','The network did not complete sign-in. Retry from drgerami-md.ir.'],
  account_unavailable:['سرویس حساب پاسخ نداد. دوباره تلاش کنید.','The account service did not respond. Please retry.'],
  account_rejected:['اطلاعات ورود یا تأیید معتبر نیست.','The credentials or confirmation are not valid.'],
  email_not_confirmed:['ابتدا ایمیل حساب را تأیید کنید.','Please confirm your email first.'],

@@ -1,3 +1,12 @@
+## IntMed subject navigation and mobile entry · 2026-12-09
+
+- [x] Group duplicate nephrology sources and use plain bilingual subject names.
+- [x] Add per-subject planning and consistent dashboard cards without rewriting existing plans.
+- [x] Reproduce and bound stalled response bodies, cross-tab locks and script waits.
+- [x] Repair the exact old production entry without moving credentials or redirecting POSTs.
+- [ ] Qualify full exact-source/root browser and fresh combined builds, then verify production. The annotated release tag records actual completion.
+- [ ] Validate access from the user's own MCI connection; Cloud tests cannot establish handset/carrier reachability.
+
 - [x] پیشنهادهای تازه ویژه پزشکان بر یک تصمیم واقعی کنار تخت، تفسیر یافته‌ها و منابع بالینی متمرکزند. متن بلند در ویرایش، ترجمه و پیش‌نمایش تلگرام پشتیبانی می‌شود. در پنل می‌توان برای مطلبی که هنوز عکسش انتخاب نشده جست‌وجوی تازه انجام داد یا تصویر دلخواه را با فایل یا لینک افزود. رسید انتشار در `release/clinical-editorial-covers-2026-12-08` ثبت می‌شود.
 
 ## IntMed Education and study-sync release · 2026-12-08
