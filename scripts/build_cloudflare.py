@@ -31,6 +31,7 @@ SPIROMETRY_FILES = (
     'index.html', 'styles.css', 'app.mjs', 'cases.mjs', 'charts.mjs',
     'curriculum.mjs', 'model.mjs', 'lesson-notes.mjs', 'notebook.mjs', 'notebook.css',
     'locale.mjs', 'progress.mjs', 'curriculum.en.mjs', 'cases.en.mjs', 'lesson-notes.en.mjs',
+    'workshop.mjs', 'workshop-cases.mjs',
     'assets/Vazirmatn.woff2',
     'assets/Vazirmatn-OFL.txt', 'assets/lungs.webp', 'assets/icon.png',
 )
