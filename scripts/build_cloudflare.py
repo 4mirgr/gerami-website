@@ -19,7 +19,7 @@ SITE_FILES = ('index.html', 'favicon.svg', 'apple-touch-icon.png', 'site.webmani
 SITE_DIRS = ('pages', 'css', 'js', 'assets', 'content', 'admin', 'dash')
 VENTILATOR_FILES = (
     'index.html', 'app.js', 'content.js', 'model.js', 'organ-motion.js', 'waveforms.js',
-    'offline-access.js', 'service-worker.js',
+    'resident-cases.js', 'offline-access.js', 'service-worker.js',
     'device.css', 'organ-motion.css', 'styles.css', 'manifest.webmanifest', 'manifest.en.webmanifest',
     'assets/Vazirmatn-OFL.txt', 'assets/Vazirmatn.woff2',
     'assets/Vazirmatn-400.woff', 'assets/Vazirmatn-700.woff', 'assets/alveoli.webp',

@@ -1,3 +1,7 @@
+## Resident ventilator settings exercises · 2026-12-09
+
+Open the shared Ventilator project at `/respiratory/ventilator/`, then select the lesson and self-assessment. The resident cases use the simulator controls to evaluate a learner's settings and provide case-specific feedback in Persian and English. The case definitions and references belong to the pinned Ventilator source. The Pages build copies `resident-cases.js` into the project mount. Production build metadata at `/build-info.json` records the deployed Ventilator source commit.
+
 ## Compact account entry · 2026-12-09
 
 The shared account page uses the owner's metallic emblem in both themes. Guest and signed-in views omit the global toolbar. Sign-in, registration and recovery are local account actions. Google account linking is no longer offered in the profile. Public email labels and addresses use normal text and keep their original links. The maintenance page uses the same metallic emblem.
