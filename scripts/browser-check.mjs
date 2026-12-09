@@ -37,7 +37,7 @@ try {
     const message = JSON.parse(event.data);
     if (message.method === 'Fetch.requestPaused') {
       const requestURL = message.params.request.url;
-      const accountFixture = sharedAccountFixtures && requestURL === baseURL+'/api/account/session' ? {authenticated:false,account:null,canRefresh:false}
+      const accountFixture = sharedAccountFixtures && [baseURL+'/api/account/session',baseURL+'/api/account/session?app=intmed'].includes(requestURL) ? {authenticated:false,account:null,canRefresh:false}
         : sharedAccountFixtures && requestURL === baseURL+'/api/account/providers' ? {google:false,email:true,signup:true} : null;
       const unavailable = !accountFixture && ausConfigMode === 'unavailable';
       const body = accountFixture || (unavailable ? {error:'AUS_APP binding missing (synthetic test)'} : {mode:'cloud',authRequired:true,supabaseUrl:'https://example.supabase.co',publishableKey:'sb_publishable_synthetic_test'});
@@ -181,6 +181,7 @@ try {
     sharedAccountFixtures=true;
     await call('Fetch.enable',{patterns:[
       {urlPattern:baseURL+'/api/account/session',requestStage:'Request'},
+      {urlPattern:baseURL+'/api/account/session?app=intmed',requestStage:'Request'},
       {urlPattern:baseURL+'/api/account/providers',requestStage:'Request'},
     ]});
     await navigate('intmed/');
