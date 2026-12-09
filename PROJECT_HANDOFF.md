@@ -1,3 +1,9 @@
+## Temporary public site notice and internal sign-in · 2026-12-09
+
+The Pages middleware serves a branded Persian maintenance document for the main homepage, portfolio, articles, topics and public page documents. The temporary response uses HTTP 503 with Retry-After and no-store. Only account and privacy documents remain available under /pages. Project mounts, protected routes, APIs and independent Workers keep their existing handlers. The original source and build of the glass website remain available. To reopen the public site, remove the maintenance branch in the middleware and restore the ordinary public page probes in scripts/live_health.py.
+
+The shared website login and registration now use the existing Supabase password accounts. The anonymous Google OAuth launcher is retired. Password recovery, confirmation links and explicit project return destinations remain supported. Reopening the public site does not require restoring federated login.
+
 ## Alternate IntMed document sign-in route · 2026-12-09
 
 The owner reproduced the access stall in Safari on MCI, outside the installed

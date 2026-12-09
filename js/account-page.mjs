@@ -11,8 +11,7 @@ let [recoveryPending,recoveryHash]=(()=>{
  return [pending,hash];
 })();
 const root=document.documentElement,status=document.querySelector('#account-status'),forms=document.querySelector('#account-forms'),profile=document.querySelector('#account-profile');
-let account=null,mode=recoveryPending?'recover':'login',busy=false,googleEnabled=false,sessionUnavailable=false;
-const googleButton=document.querySelector('#google-signin'),googleNote=document.querySelector('#google-note');
+let account=null,mode=recoveryPending?'recover':'login',busy=false,sessionUnavailable=false;
 const googleSettings=document.querySelector('#google-settings');
 let googleConnection=null,googleConnectionSubject=null;
 function renderGoogleConnection(){
@@ -89,7 +88,6 @@ const errors={
  account_rejected:['اطلاعات ورود یا تأیید معتبر نیست.','The credentials or confirmation are not valid.'],
  email_not_confirmed:['ابتدا ایمیل حساب را تأیید کنید.','Please confirm your email first.'],
  too_many_attempts:['تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کنید.','Too many attempts. Please try again later.'],
- google_not_configured:['ورود گوگل هنوز فعال نشده است. از نام کاربری یا ایمیل و رمز استفاده کنید.','Google sign-in is not enabled yet. Use your username or email and password.'],
  invalid_signup:['نام کاربری باید ۳ تا ۶۴ حرف لاتین، عدد یا . _ - و رمز حداقل ۱۲ کاراکتر باشد.','Use a 3–64 character username (letters, digits, . _ -) and a password of at least 12 characters.'],
  invalid_intmed_degree:['نقش آموزشی را انتخاب کنید؛ رزیدنت‌ها باید سال یک تا چهار را مشخص کنند.','Choose your learning role. Residents must select year 1–4.'],
  invalid_profile_details:['استان، کد نظام پزشکی یا شماره دانشجویی و موبایل را بررسی کنید. این موارد اختیاری هستند.','Check your province, medical or student ID and mobile number. These fields are optional.'],
@@ -127,9 +125,8 @@ function render(){
  guestTitle.textContent=t(...titles[mode]);
  guestTitle.hidden=!!account;
  document.querySelector('.account-intro').hidden=!!account||mode!=='login';
- document.querySelector('#account-social').hidden=mode==='recover';
  document.querySelector('.account-tabs').setAttribute('aria-label',t('گزینه‌های حساب','Account options'));
- document.querySelector('#account-retry').hidden=!sessionUnavailable&&(!!account||googleEnabled);
+ document.querySelector('#account-retry').hidden=!sessionUnavailable;
  document.querySelector('#profile-name').hidden=!account;
  document.querySelector('#profile-role').hidden=!account;
  if(account){
@@ -152,7 +149,7 @@ document.querySelectorAll('[data-account-mode]').forEach(button=>button.addEvent
 async function action(task){
  if(busy)return;busy=true;setStatus('در حال بررسی…','Working…');status.dataset.kind='pending';
  const buttons=[...document.querySelectorAll('#account-forms button:not(:disabled),#account-profile button:not(:disabled),#account-retry:not(:disabled),#recovery-confirmation button:not(:disabled)')];buttons.forEach(el=>el.disabled=true);
- try{await task();}catch(error){message(error);}finally{busy=false;buttons.forEach(el=>el.disabled=false);googleButton.disabled=!googleEnabled;recoveryButton.disabled=!recoveryHash;}
+ try{await task();}catch(error){message(error);}finally{busy=false;buttons.forEach(el=>el.disabled=false);recoveryButton.disabled=!recoveryHash;}
 }
 for(const form of document.querySelectorAll('form[data-account-form]'))form.addEventListener('submit',event=>{
  if(intmedDestination==='/intmed/?connection=document'&&form.dataset.accountForm==='login')return;
@@ -164,18 +161,14 @@ for(const form of document.querySelectorAll('form[data-account-form]'))form.addE
   }else{if(form.dataset.accountForm==='recover')setStatus('اگر این ایمیل حساب داشته باشد، لینک بازیابی ارسال می‌شود. ایمیل و پوشه اسپم را بررسی کنید؛ لینک را باز کنید و بازیابی را تایید کنید.','If an account uses this email, a reset link will be sent. Check your email and spam folder, open the link and confirm the reset.');else setStatus('ایمیل و پوشه اسپم را بررسی کنید. لینک تأیید را در همین مرورگر و ظرف ۱۰ دقیقه باز کنید؛ سپس وارد شوید.','Check your email and spam folder. Open the confirmation link in this browser within 10 minutes, then sign in.');status.dataset.kind='success';}
  });
 });
-googleButton.addEventListener('click',()=>action(async()=>{
- const result=await accountAPI('google',{next:nextDestination||'/'});location.assign(result.url);
-}));
 document.querySelector('#account-logout').addEventListener('click',()=>action(async()=>{await signOut();account=null;if(recoveryPending&&!recoveryHash){recoveryPending=false;mode='recover';}setStatus('از حساب خارج شدید.','Signed out.');render();}));
 document.querySelector('#password-form').addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;action(async()=>{
  const data=Object.fromEntries(new FormData(form));await accountAPI('password',data);form.reset();setStatus('رمز ذخیره شد.','Password saved.');status.dataset.kind='success';
 });});
-document.querySelector('#account-retry').addEventListener('click',()=>action(async()=>{account=await getSession();sessionUnavailable=false;setStatus();render();await checkProviders();}));
+document.querySelector('#account-retry').addEventListener('click',()=>action(async()=>{account=await getSession();sessionUnavailable=false;setStatus();render();}));
 new MutationObserver(render).observe(root,{attributes:true,attributeFilter:['lang','data-theme']});
 addEventListener('account:changed',event=>{account=event.detail;render();});
 async function initialize(){
- const providerCheck=checkProviders();
  try{
  account=await getSession();render();
  if(recoveryPending&&!recoveryHash)message({message:'invalid_recovery_link'});
@@ -187,19 +180,6 @@ async function initialize(){
  if(!recoveryPending&&account?.role==='admin'&&adminEntry&&!['reset','error','reauth','logout'].some(key=>params.has(key))){location.replace(nextDestination);return;}
  if(!recoveryPending&&account&&educationDestination&&!['reset','error','reauth','logout'].some(key=>params.has(key)))location.replace(educationDestination);
  if(!recoveryPending&&account&&/^\/clinic\/(?:portal\/)?$/.test(params.get('next')||'')&&!['reset','error','reauth','logout'].some(key=>params.has(key)))location.replace(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/');
-}catch(error){sessionUnavailable=true;message(error);}
-await providerCheck;
-}
-async function checkProviders(){
- const providers=await accountAPI('providers').catch(()=>null);
- googleEnabled=providers?.google===true;
- googleButton.disabled=busy||!googleEnabled;
- googleNote.hidden=googleEnabled;
- document.querySelector('#account-retry').hidden=!sessionUnavailable&&(!!account||googleEnabled);
- googleNote.dataset.fa=providers?'ورود با گوگل فعلا غیرفعال است. با رمز عبور وارد شوید.':'وضعیت ورود با گوگل در دسترس نیست. اتصال را دوباره بررسی کنید.';
- googleNote.dataset.en=providers?'Google sign-in is currently unavailable. Use your password.':'Google sign-in status is unavailable. Check the connection again.';
- googleNote.textContent=t(googleNote.dataset.fa,googleNote.dataset.en);
- if(googleEnabled)googleButton.removeAttribute('aria-describedby');
- else googleButton.setAttribute('aria-describedby','google-note');
+}catch(error){sessionUnavailable=true;message(error);render();}
 }
 initialize();

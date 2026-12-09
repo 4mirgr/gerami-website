@@ -34,7 +34,7 @@ export async function readAccount(token){
 export const accountFromRequest=request=>readAccount(cookieValue(request,COOKIE_ACCESS));
 export const encode=value=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 export function decode(value){return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))));}
-export async function newFlow(kind='login'){
+export async function newFlow(kind){
  const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
  const flow={state:random(),verifier:random(),kind,exp:Date.now()+600000};
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(flow.verifier));

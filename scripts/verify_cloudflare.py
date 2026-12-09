@@ -51,7 +51,7 @@ class Assets(HTMLParser):
 
 
 for path in ('index.html', 'projects.html', 'pages/projects.html', 'aus/index.html', 'intmed/index.html',
-             'connection-check.html', 'asset-check.html', *sorted(static_entries)):
+             'connection-check.html', 'asset-check.html', 'respiratory/index.html', *sorted(static_entries)):
     file = site / path
     is_static_app = path in static_entries
     assets = Assets(include_images=is_static_app)
@@ -68,6 +68,7 @@ for path in ('index.html', 'projects.html', 'pages/projects.html', 'aus/index.ht
             errors.append(f'{path}: missing local asset {reference}')
     expected_entries = {
         'index.html': ['/intmed/', '/echo/'],
+        'respiratory/index.html': ['/respiratory/ventilator/', '/respiratory/spirometry/'],
         'projects.html': ['/intmed/', '/echo/', '/respiratory/spirometry/'],
         'pages/projects.html': ['/intmed/', '/echo/', '/respiratory/spirometry/'],
     }

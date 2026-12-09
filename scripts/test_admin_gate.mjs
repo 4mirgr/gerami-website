@@ -6,6 +6,21 @@ let gate=async({next})=>next();
 try{gate=(await import('../functions/_middleware.js')).onRequest;}catch(error){if(error.code!=='ERR_MODULE_NOT_FOUND')throw error;}
 const origin='https://site.test',env={CMS_GITHUB_CLIENT_SECRET:'synthetic-cms-secret-for-isolated-tests'};
 const visit=(path,extra={})=>gate({request:new Request(origin+path,{headers:{Accept:'text/html',...extra}}),env,next:()=>new Response('private-editor-document')});
+for(const path of ['/', '/?lang=en', '/index.html?studio-preview=1', '/index', '/index.html', '/projects', '/projects.html', '/pages/about', '/pages/blog.html', '/pages/appointments', '/topics/pulmonology/', '/articles/example/index.html']){
+ const result=await visit(path);
+ assert.equal(result.status,503,path);
+ assert.equal(result.headers.get('Cache-Control'),'no-store');
+ assert.match(result.headers.get('Retry-After'),/^\d+$/);
+ const html=await result.text();
+ assert.match(html,/id="site-maintenance"/);
+ assert.match(html,/\/assets\/identity\/logo-day\.webp/);
+ assert.match(html,/\/legacy-intmed-links\.js/);
+}
+const head=await gate({request:new Request(origin+'/',{method:'HEAD'}),env,next:()=>new Response('unexpected')});
+assert.equal(head.status,503);assert.equal(await head.text(),'');
+for(const path of ['/pages/account', '/pages/account.html?mode=recover', '/pages/privacy', '/api/account/session', '/assets/identity/logo-day.webp', '/legacy-intmed-links.js', '/clinic/portal/', '/respiratory/', '/respiratory/spirometry/', '/taleghani/', '/mrg/', '/intmed/', '/projects/another-app/']){
+ assert.equal(await (await visit(path)).text(),'private-editor-document',path);
+}
 for(const entry of ['/respiratory/ventilator','/respiratory/ventilator/','/respiratory/ventilator/index.html']){
  const guest=await visit(entry);
  assert.equal(guest.status,302);assert.equal(guest.headers.get('Location'),'/pages/account.html?next=%2Frespiratory%2Fventilator%2F');
@@ -45,6 +60,12 @@ const {onRequestGet:get,onRequestPost:post,onRequestDelete:logout}=await import(
 const {hasCMSAccess}=await import('../server/cms-access.mjs');
 const realFetch=globalThis.fetch;
 try{
+ for(const role of ['user','admin']){
+  globalThis.fetch=async url=>Response.json(String(url).endsWith('/user')?{id:'fixture',email_confirmed_at:'confirmed'}:{id:'fixture',role});
+  const preview=await visit('/pages/studio-preview.html?studio-preview=1',{Cookie:'__Host-gerami-access=session.fixture'});
+  assert.equal(preview.status,role==='admin'?200:503);
+  if(role==='admin')assert.equal(preview.headers.get('Cache-Control'),'private, no-store');
+ }
  globalThis.fetch=async()=>new Response('{}',{status:503});
  const unavailable=await visit('/admin/',{Cookie:'__Host-gerami-access=session.fixture'});
  assert.equal(unavailable.status,503);assert.equal(unavailable.headers.get('Location'),null);
@@ -86,7 +107,7 @@ try{
  const signedOut=await logout({request:new Request(origin+'/api/cms/session',{method:'DELETE',headers:{Origin:origin}}),env});
  assert.match(signedOut.headers.get('Set-Cookie'),/Max-Age=0/);
  for(const path of ['/admin/login','/admin/login.html'])assert.equal((await visit(path)).status,302);
- for(const path of ['/admin/login.mjs','/admin/login.css','/admin/github-session.mjs','/','/intmed/','/aus/'])assert.equal((await visit(path)).status,200);
+ for(const path of ['/admin/login.mjs','/admin/login.css','/admin/github-session.mjs','/intmed/','/aus/'])assert.equal((await visit(path)).status,200);
  for(const path of ['/%61dmin/','/ADMIN/','/admin%2Feditor.html','//admin/editor.html'])assert.equal((await visit(path)).status,400);
  const {default:missingConfig}= {default:await gate({request:new Request(origin+'/admin/',{headers:{Accept:'text/html'}}),env:{},next:()=>new Response('private')})};
  assert.equal(missingConfig.status,302);

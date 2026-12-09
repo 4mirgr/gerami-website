@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import MagicMock, patch
-from live_health import CHECKS, probe, probe_admin, probe_echo_media
+from live_health import CHECKS, probe, probe_maintenance, probe_admin, probe_echo_media
 from urllib.error import HTTPError
 from io import BytesIO
 
@@ -21,12 +21,18 @@ class LiveHealth(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 probe(('/intmed/', CHECKS['/intmed/']))
 
-    def test_home_health_accepts_fingerprinted_assets_and_requires_public_snapshot(self):
-        with patch('live_health.urlopen', return_value=self.response(b'<link href="/assets/runtime/glass.0123456789abcdef.css"><script id="site-public-data" type="application/json">{}</script>')):
-            self.assertEqual(probe(('/', CHECKS['/'])), 'PASS production: /')
-        with patch('live_health.urlopen', return_value=self.response(b'<html><title>Unavailable</title></html>')):
-            with self.assertRaises(RuntimeError):
-                probe(('/', CHECKS['/']))
+    def test_maintenance_requires_branded_temporary_response(self):
+        headers = {'Retry-After': '3600', 'Cache-Control': 'no-store'}
+        for status, body, valid in [(503, b'<main id="site-maintenance">', True),
+                                    (503, b'Bad gateway', False),
+                                    (502, b'<main id="site-maintenance">', False)]:
+            error = HTTPError('https://drgerami-md.ir/', status, 'fixture', headers, BytesIO(body))
+            with self.subTest(status=status, body=body), patch('live_health.urlopen', side_effect=error):
+                if valid:
+                    self.assertIn('PASS', probe_maintenance('/'))
+                else:
+                    with self.assertRaises(RuntimeError):
+                        probe_maintenance('/')
 
     def test_partial_sitemap_is_reported(self):
         sample=b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://drgerami-md.ir/</loc></url></urlset>'
