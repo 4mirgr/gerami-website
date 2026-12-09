@@ -3,6 +3,7 @@ import {AUTH_URL} from '../../../server/shared-auth-config.mjs';
 import {clearCMSCookie} from '../../../server/cms-access.mjs';
 import {googleActor,googleUser,googleContext,googleProviders,authorizeGoogleLink} from '../../../server/google-link.mjs';
 import {intmedEnrollment} from '../../../server/intmed-enrollment.mjs';
+import {readApprovedIntmedProfile} from '../../../server/intmed-bridge.mjs';
 const reply=(data,status=200,cookies=[])=>{
  const headers=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex,nofollow','Vary':'Cookie'});
  for(const c of cookies)headers.append('Set-Cookie',c);
@@ -65,7 +66,11 @@ export async function handleAccountRequest(request,path){
    return new Response(null,{status:302,headers:{Location:accountPage(loginNext(url,request)),'Cache-Control':'no-store','Vary':'Accept','Referrer-Policy':'no-referrer'}});
   }
   if(request.method==='GET'&&path==='session'){
-   const account=await accountFromRequest(request);return reply({authenticated:!!account,account,canRefresh:!account&&!!cookieValue(request,COOKIE_REFRESH)});
+   const account=await accountFromRequest(request);
+   const session={authenticated:!!account,account,canRefresh:!account&&!!cookieValue(request,COOKIE_REFRESH)};
+   if(!account||url.searchParams.get('app')!=='intmed')return reply(session);
+   const profile=await readApprovedIntmedProfile(cookieValue(request,COOKIE_ACCESS),account.id);
+   return reply({...session,profile:{id:profile.id,approved:true,rejected:false,role:profile.role}});
   }
   if(request.method==='GET'&&path==='providers'){
    const value=await upstream('/auth/v1/settings');return reply({google:value.external?.google===true,email:value.external?.email===true,signup:value.disable_signup!==true});

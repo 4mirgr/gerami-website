@@ -1,5 +1,5 @@
 // Hosted IntMed consumes only safe identity metadata. JWTs stay in HttpOnly cookies.
-import {accountAPI,getSession,changed,accountFetchJSON} from './account-client.mjs';
+import {accountAPI,getSession,getIntmedEntry,changed,accountFetchJSON} from './account-client.mjs';
 
 const NEXT='/intmed/',REAUTH_KEY='intmed_shared_reauth';
 const SCRIPT_NAMES=['config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-workshop.js','js/intmed-app.js','js/intmed-pwa.js'];
@@ -102,15 +102,13 @@ export async function bootstrapIntmed(){
  entryTheme();hidePrivateUI();clearLegacyCredentials();
  const fragment=new URLSearchParams(location.hash.slice(1));
  if(fragment.has('access_token')||fragment.has('refresh_token')){history.replaceState(null,'',location.pathname+location.search);booting=false;location.replace(accountURL('recover'));return;}
- status('checking');
+ status('checking_access');
  try{
-  const account=await getSession();
-  if(!account){location.replace(accountURL());return;}
+  const verified=await getIntmedEntry();
+  const account=verified?.account;
+  if(!account?.id){location.replace(accountURL());return;}
   if(needsReauth(account)){location.replace(accountURL('login',true));return;}
-  status('checking_access');
-  const {response,data:verified}=await accountFetchJSON('/api/intmed/session',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Gerami-Expected-Subject':account.id}},40000);
-  if(!response.ok)throw error(verified.error||'account_unavailable',response.status);
-  if(verified.account?.id!==account.id||verified.profile?.approved!==true||verified.profile?.rejected===true)throw error('intmed_access_pending',403);
+  if(verified.profile?.id!==account.id||verified.profile.approved!==true||verified.profile.rejected===true)throw error('intmed_access_pending',403);
   const paths=readScripts();
   let loggedOut=false,checking=false,expiring=false;
   const owner=account.id;

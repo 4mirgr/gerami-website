@@ -1,3 +1,24 @@
+## Full IntMed courses and mobile access check · 2026-12-09
+
+The complete self-paced Nephrology and Gastroenterology & Hepatology curricula
+are already saved in the owner account. Their 27 lessons cover all 44 topics in
+those two sections of the current IntMed catalogue. The responsive course grid
+shows all lessons together while the exam plan retains its daily schedule. The
+private daily reminder limits its work to reviewing the saved lessons.
+
+The owner still saw an access-check timeout on MCI. At the reported time the
+Cloudflare edge recorded successful Iranian HTTP/2 account and access requests,
+14 seconds apart, with subsecond upstream responses. No subsequent app loads
+were observed from Iran in that window. The apparent 504s came from Cloudflare
+internal Early Hints traffic. This does not identify a carrier or handset cause.
+
+Initial IntMed entry now verifies the current website account and live
+educational approval in one same-origin GET. The entry may retry one timed-out
+read. HTML gateway failures use the safe read retry and actual challenges keep
+their existing handling. Existing refresh and identity-bound data routes retain
+server checks. Browser fixtures cover a stalled response, retry, and denied
+profile. Confirm exact CI and the production release before claiming deployment.
+
 ## Bounded IntMed entry and unified subjects · 2026-12-09
 
 The IntMed source pin is `69293dbfeca1a6cefb8794448529a011d2de8d1c`. Education and

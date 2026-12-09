@@ -4,7 +4,7 @@ const twoStageRequests=new Set(['login','refresh','signup','password','google-co
 const transportError=(code,status=503)=>Object.assign(new Error(code),{code,status});
 // One deadline covers headers AND the JSON body. Avoid requiring the newer
 // AbortSignal.timeout API in an already installed Safari/PWA.
-export async function accountFetchJSON(path,options={},timeoutMs=16000){
+export async function accountFetchJSON(path,options={},timeoutMs=16000,{retryTimeout=false}={}){
  if(typeof path!=='string'||!/^\/api\/(?:account|intmed)\//.test(path)||/[\\\r\n#]/.test(path))throw transportError('invalid_path',400);
  if(typeof AbortController!=='function')throw transportError('account_unavailable');
  const method=(options.method||'GET').toUpperCase();
@@ -14,7 +14,16 @@ export async function accountFetchJSON(path,options={},timeoutMs=16000){
   try{return await Promise.race([(async()=>{
    const response=await fetch(path,{...options,signal:controller.signal});
    const type=response.headers.get('Content-Type')||'';
-   if(response.headers.get('cf-mitigated')==='challenge'||/text\/html/i.test(type))throw transportError('network_challenge');
+   if(response.headers.get('cf-mitigated')==='challenge')throw transportError('network_challenge');
+   if(/text\/html/i.test(type)){
+    // Edge-generated gateway errors can be HTML. Keep their HTTP status so
+    // the same safe GET retry policy applies without parsing the error page.
+    if([502,503,504].includes(response.status)){
+     await response.body?.cancel().catch(()=>{});
+     return {response,data:{error:'account_unavailable'}};
+    }
+    throw transportError('network_challenge');
+   }
    let data;try{data=response.status===204?null:await response.json();}catch{if(controller.signal.aborted)throw transportError('network_timeout');throw transportError('invalid_response',502);}
    return {response,data};
   })(),expired]);}catch(error){
@@ -25,21 +34,23 @@ export async function accountFetchJSON(path,options={},timeoutMs=16000){
  }
  // Never replay passwords, refreshes or other writes after an ambiguous result.
  // A single read retry handles an interrupted mobile connection; timeouts and
- // interactive challenges need an explicit retry and must not extend endlessly.
+ // interactive challenges need an explicit retry. The IntMed entry opts into
+ // a second attempt after a timed-out safe read.
  for(let retry=0;;retry++){
   let value;
-  try{value=await attempt();}catch(error){if(method==='GET'&&retry===0&&error.code==='account_unavailable')continue;throw error;}
+  try{value=await attempt();}catch(error){if(method==='GET'&&retry===0&&(error.code==='account_unavailable'||retryTimeout&&error.code==='network_timeout'))continue;throw error;}
   if(method==='GET'&&retry===0&&[502,503,504].includes(value.response.status))continue;
   return value;
  }
 }
 async function transport(path,body){
  const timeoutMs=path==='recovery-confirm'?42000:twoStageRequests.has(path.split('?')[0])?30000:16000;
+ const educationEntry=path==='session?app=intmed';
  const {response,data}=await accountFetchJSON('/api/account/'+path,{
   method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
   headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},
   ...(body===undefined?{}:{body:JSON.stringify(body)})
- },timeoutMs);
+ },timeoutMs,{retryTimeout:educationEntry});
  if(!response.ok){const error=new Error(data?.error||'account_unavailable');error.status=response.status;throw error;}
  return data;
 }
@@ -73,6 +84,19 @@ export function getSession(){
   return value.authenticated===true?value.account:null;
  })().finally(()=>{pending=undefined;});
  return pending;
+}
+export async function getIntmedEntry(){
+ const path='session?app=intmed';
+ let value;
+ try{value=await accountAPI(path);}catch(error){if(error.status!==401)throw error;}
+ if(!value||value.canRefresh){
+  let refreshed;
+  try{refreshed=await accountAPI('refresh',{});}catch(error){if(error.status===400||error.status===401)return null;throw error;}
+  if(refreshed.authenticated!==true||!refreshed.account?.id)return null;
+  try{value=await accountAPI(path);}catch(error){if(error.status===401)return null;throw error;}
+  if(value.account?.id!==refreshed.account.id)throw transportError('account_changed',409);
+ }
+ return value.authenticated===true?value:null;
 }
 export const changed=account=>dispatchEvent(new CustomEvent('account:changed',{detail:account}));
 export async function signOut(){

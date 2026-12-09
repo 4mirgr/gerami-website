@@ -32,7 +32,7 @@ const server=http.createServer(async(req,res)=>{
  const send=(body,type='text/javascript',status=200)=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store'});res.end(body);};
  const json=value=>{res.setHeader('X-Gerami-Subject',ID);send(JSON.stringify(value),'application/json');};
  try{
-  if(url.pathname==='/api/account/session')return json({authenticated:true,account});
+  if(url.pathname==='/api/account/session')return json({authenticated:true,account,...(url.searchParams.get('app')==='intmed'?{profile}:{})});
   if(url.pathname==='/api/account/providers')return json({google:false,email:true});
   if(url.pathname.startsWith('/api/intmed/')){
    privateCalls.push({subject:req.headers['x-gerami-expected-subject'],authorization:req.headers.authorization});

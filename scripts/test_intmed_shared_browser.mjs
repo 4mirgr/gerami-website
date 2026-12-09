@@ -28,18 +28,20 @@ const profile={id:ID,username:'student',email:account.email,full_name:'Student',
 const calls=[];const context=await browser.newContext({viewport:{width:1280,height:900}});
 await context.addInitScript(()=>{localStorage.setItem('bp_theme','dark');sessionStorage.setItem('intmed_supabase_session',JSON.stringify({access_token:'forged-old-token',user:{id:'forged-owner'}}));localStorage.setItem('intmed_supabase_session','forged-old-token');});
 await context.route('**/api/account/**',async route=>{
- const action=new URL(route.request().url()).pathname.split('/').pop();
- if(action==='session'&&holdStartup)await new Promise(resolve=>resumeStartup=resolve);
+ const url=new URL(route.request().url()),action=url.pathname.split('/').pop();
+ const intmedEntry=action==='session'&&url.searchParams.get('app')==='intmed';
+ if(intmedEntry&&holdStartup)await new Promise(resolve=>resumeStartup=resolve);
+ if(intmedEntry&&signedIn&&!approved){await route.fulfill({status:403,json:{error:'intmed_access_pending'}});return;}
  if(action==='logout'){if(logoutFails){await route.fulfill({status:503,json:{error:'account_unavailable'}});return;}signedIn=false;}
- await route.fulfill({json:action==='providers'?{google:false,email:true}:signedIn?{authenticated:true,account}:{authenticated:false,account:null,canRefresh:false}});
+ await route.fulfill({json:action==='providers'?{google:false,email:true}:signedIn?{authenticated:true,account,...(intmedEntry?{profile}:{})}:{authenticated:false,account:null,canRefresh:false}});
 });
 await context.route('**/api/intmed/**',async route=>{
  const request=route.request(),url=new URL(request.url()),name=url.pathname.slice('/api/intmed/'.length);calls.push({path:name,method:request.method(),headers:request.headers(),body:request.postData()});
  if(!signedIn){await route.fulfill({status:401,json:{error:'sign_in_required'}});return;}
  if(!approved){await route.fulfill({status:403,json:{error:'intmed_access_pending'}});return;}
  let json=[];
- if(name==='session')json={authenticated:true,account,profile:{...profile,approved}};
- else if(name==='rest/v1/profiles')json=request.headers().accept==='application/vnd.pgrst.object+json'?profile:[profile];
+ assert.notEqual(name,'session','IntMed startup must use the single account/access endpoint');
+ if(name==='rest/v1/profiles')json=request.headers().accept==='application/vnd.pgrst.object+json'?profile:[profile];
  else if(name==='rest/v1/rpc/merge_intmed_study_delta')json={applied:true,duplicate:false,updated_at:'2026-12-08T07:00:00Z'};
  else if(name==='auth/v1/user')json={id:ID,email:'changed@example.test'};
  else if(name.startsWith('functions/v1/'))json={ok:true};

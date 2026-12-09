@@ -5,7 +5,7 @@ import {onRequest as gate} from '../functions/_middleware.js';
 import {onRequestDelete as cmsLogout} from '../functions/api/cms/session.js';
 const origin='https://drgerami-md.ir';
 const invoke=(path,body,headers={})=>onRequest({request:new Request(origin+'/api/account/'+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),env:{}});
-const realFetch=globalThis.fetch;let calls=[],role='user',revoked=false,fail=false;
+const realFetch=globalThis.fetch;let calls=[],role='user',revoked=false,fail=false,intmedApproved=true;
 const session={access_token:'signed.synthetic.token',refresh_token:'synthetic-refresh',expires_in:3600,user:{id:'synthetic-user'}};
 globalThis.fetch=async(url,options={})=>{
  calls.push({url:String(url),options});if(fail)throw Error('network');
@@ -13,6 +13,7 @@ globalThis.fetch=async(url,options={})=>{
  if(String(url).includes('/auth/v1/logout'))return new Response(null,{status:204});
  if(String(url).includes('/auth/v1/user'))return Response.json({id:'synthetic-user',email_confirmed_at:'2026-01-01',user_metadata:{role:'admin'}});
  if(String(url).endsWith('/rpc/gerami_account'))return revoked?Response.json({message:'session revoked'},{status:403}):Response.json({id:'synthetic-user',role,username:'member',email:'member@example.test',name:'Member'});
+ if(String(url).includes('/rest/v1/profiles?'))return Response.json([{id:'synthetic-user',approved:intmedApproved,rejected:false,role:'user'}]);
  if(String(url).includes('/auth/v1/signup?'))return Response.json({id:'pending'});
  if(String(url).includes('/token?')||String(url).endsWith('/intmed-login'))return Response.json(session);
  throw Error('Unexpected upstream '+url);
@@ -32,6 +33,25 @@ try{
  const cookies=login.headers.getSetCookie();assert.equal(cookies.length,2);for(const c of cookies){assert.match(c,/^__Host-gerami-/);assert.match(c,/Path=\/; HttpOnly; Secure; SameSite=Lax/);}
  assert(calls.some(c=>c.url.endsWith('/intmed-login')));
  const cookie=cookies.map(c=>c.split(';')[0]).join('; ');
+ calls=[];
+ const anonymousEntry=await invoke('session?app=intmed');
+ assert.equal(anonymousEntry.status,200);assert.equal(calls.length,0);
+ assert.deepEqual(await anonymousEntry.json(),{authenticated:false,account:null,canRefresh:false});
+ const entryResponse=await invoke('session?app=intmed',undefined,{Cookie:cookie});
+ assert.equal(entryResponse.status,200);
+ assert.match(entryResponse.headers.get('Cache-Control'),/private, no-store/);
+ const entryValue=await entryResponse.json();
+ assert.equal(entryValue.account.id,entryValue.profile.id);
+ assert.deepEqual(entryValue.profile,{id:'synthetic-user',approved:true,rejected:false,role:'user'});
+ assert(!JSON.stringify(entryValue).includes(session.access_token));
+ assert.equal(calls.length,3,'IntMed entry verifies identity and approval in one same-origin request');
+ intmedApproved=false;
+ assert.equal((await invoke('session?app=intmed',undefined,{Cookie:cookie})).status,403);
+ assert.equal((await invoke('session',undefined,{Cookie:cookie})).status,200);
+ intmedApproved=true;
+ revoked=true;
+ assert.equal((await invoke('session?app=intmed',undefined,{Cookie:cookie})).status,401);
+ revoked=false;
  // The password form must work even before the account-page module attaches.
  const accountPage='/pages/account?next=%2Frespiratory%2Fventilator%2F';
  const validForm={identity:'member',password:'valid-password'};

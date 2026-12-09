@@ -36,7 +36,7 @@ async function provider(path,token,options={}){
  if(response.status>=300&&response.status<400)invalid(502,'upstream_redirect_rejected');
  return response;
 }
-async function profile(token,id){
+export async function readApprovedIntmedProfile(token,id){
  const response=await provider('/rest/v1/profiles?id=eq.'+encodeURIComponent(id)+'&select=id,approved,rejected,role&limit=1',token,{headers:{Accept:'application/json'}});
  if(!response.ok){if(response.status===401)invalid(401,'sign_in_required');invalid(response.status===429?429:503,'profile_unavailable');}
  let body;try{body=JSON.parse(await boundedText(response.body,16384));}catch(error){if(error instanceof AccountError)throw error;invalid(503,'profile_unavailable');}
@@ -60,7 +60,7 @@ export async function handleIntmedBridge(request){
   const expected=request.headers.get('X-Gerami-Expected-Subject');
   if(expected&&expected!==account.id)invalid(409,'account_changed');
   if(kind!=='session'&&!expected)invalid(409,'account_context_required');
-  const token=cookieValue(request,COOKIE_ACCESS),p=await profile(token,account.id);
+  const token=cookieValue(request,COOKIE_ACCESS),p=await readApprovedIntmedProfile(token,account.id);
   if(kind==='session')return json({authenticated:true,account:{id:account.id,email:account.email,name:account.name,username:account.username},profile:{id:p.id,approved:true,rejected:false,role:p.role}},200,account.id);
   if(kind==='user')return json({id:account.id,email:account.email},200,account.id);
   if(kind==='email'){
