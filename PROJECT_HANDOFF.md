@@ -1,6 +1,6 @@
 ## Bounded IntMed entry and unified subjects · 2026-12-09
 
-The IntMed source pin is `1ae8cb89b8c32e28c968b1408b5824bcbda8783f`. Education and
+The IntMed source pin is `69293dbfeca1a6cefb8794448529a011d2de8d1c`. Education and
 the dashboard now show one entry per subject, with plain bilingual names. The old
 nephrology exam plan and full library remain intact inside Nephrology. Each subject
 can open a scoped date/budget/start-time planner; only explicit submission creates a

@@ -80,16 +80,32 @@ try{
 // Query parameters used by subject-bound status must retain the two-stage
 // deadline; a valid provider exchange must not be cancelled after 16 seconds.
 {
- const originalTimeout=AbortSignal.timeout,deadlines=[];
+ const originalSetTimeout=globalThis.setTimeout,originalClearTimeout=globalThis.clearTimeout;
+ const timers=new Map(),deadlines=[];let now=0,timerID=0,held;
+ globalThis.setTimeout=(callback,milliseconds)=>{const id=++timerID;timers.set(id,{callback,due:now+milliseconds,milliseconds});return id;};
+ globalThis.clearTimeout=id=>timers.delete(id);
+ const advance=milliseconds=>{now+=milliseconds;for(const [id,timer]of [...timers])if(timer.due<=now){timers.delete(id);timer.callback();}};
+ const waitForFetch=async()=>{for(let turn=0;turn<30&&!held;turn++)await Promise.resolve();assert(held,'The queued account request starts');return held;};
  try{
-  AbortSignal.timeout=milliseconds=>{deadlines.push(milliseconds);return originalTimeout(milliseconds);};
-  globalThis.fetch=async()=>Response.json({connected:false});
+  globalThis.fetch=(path,options)=>{
+   const active=[...timers.values()];assert.equal(active.length,1,'Only the active transport deadline remains after acquiring the session lock');
+   deadlines.push(active[0].milliseconds);
+   return new Promise((resolve,reject)=>{
+    held={path,signal:options.signal,resolve};
+    options.signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});
+   });
+  };
   const {accountAPI}=await import('../js/account-client.mjs');
-  await accountAPI('google-connection?expectedSubject='+subject);
-  await accountAPI('google-link',{expectedSubject:subject});
-  await accountAPI('providers');
-  assert.deepEqual(deadlines,[30000,30000,16000]);
- }finally{globalThis.fetch=realFetch;AbortSignal.timeout=originalTimeout;}
+  for(const [path,body]of [['google-connection?expectedSubject='+subject,undefined],['google-link',{expectedSubject:subject}]]){
+   held=undefined;const request=accountAPI(path,body),call=await waitForFetch();
+   assert.equal(call.signal.aborted,false);advance(18000);
+   assert.equal(call.signal.aborted,false,'A valid Google exchange arriving after18s keeps its two-stage30s allowance');
+   call.resolve(Response.json({connected:false}));assert.deepEqual(await request,{connected:false});assert.equal(timers.size,0,'Successful reads clear their deadlines');
+  }
+  held=undefined;const ordinary=accountAPI('providers'),call=await waitForFetch();advance(15999);assert.equal(call.signal.aborted,false);
+  advance(1);await assert.rejects(ordinary,error=>error.code==='network_timeout'&&error.status===503,'An ordinary stalled read ends at16s');assert.equal(call.signal.aborted,true);
+  assert.deepEqual(deadlines,[30000,30000,16000],'Subject query parameters do not shrink Google budgets or enlarge ordinary reads');
+ }finally{globalThis.fetch=realFetch;globalThis.setTimeout=originalSetTimeout;globalThis.clearTimeout=originalClearTimeout;}
 }
 
 if(process.argv.includes('--browser')){
