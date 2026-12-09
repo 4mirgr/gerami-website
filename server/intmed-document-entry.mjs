@@ -25,7 +25,13 @@ export async function intmedDocumentEntry(request,next){
  const json=JSON.stringify(entry).replaceAll('<','\\u003c');
  const marker='<script type="application/json" id="intmed-document-entry">'+json+'</script>';
  const html=await page.text();
- if(!html.includes('</head>')||html.includes('id="intmed-document-entry"'))return new Response('IntMed entry unavailable',{status:503,headers:{'Cache-Control':'no-store'}});
+ // IntMed's published HTML omits the optional head tags. Place the verified
+ // marker immediately before the script descriptor added by the build adapter.
+ const descriptor='<script type="application/json" id="intmed-shared-scripts">';
+ const index=html.indexOf(descriptor);
+ if(index<0||index!==html.lastIndexOf(descriptor)||html.includes('id="intmed-document-entry"')){
+  return new Response('IntMed entry unavailable',{status:503,headers:{'Cache-Control':'no-store'}});
+ }
  const headers=new Headers(page.headers);
  for(const name of ['Content-Length','Content-Encoding','ETag','Last-Modified','Access-Control-Allow-Origin','Access-Control-Allow-Credentials'])headers.delete(name);
  headers.set('Cache-Control','private, no-store');
@@ -33,5 +39,5 @@ export async function intmedDocumentEntry(request,next){
  headers.append('Vary','Cookie');
  headers.set('Referrer-Policy','no-referrer');
  headers.set('X-Robots-Tag','noindex, nofollow');
- return new Response(html.replace('</head>',()=>marker+'</head>'),{status:entry.status||200,headers});
+ return new Response(html.slice(0,index)+marker+html.slice(index),{status:entry.status||200,headers});
 }

@@ -4,10 +4,22 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {chromium} from 'playwright';
+import {onRequest as siteMiddleware} from '../functions/_middleware.js';
 const ROOT=path.resolve(import.meta.dirname,'..');
 const sourceMode=process.argv[2]==='--source',source=path.resolve(process.argv[3]||'/workspace/intmed-source');
 const artifact=sourceMode?null:path.resolve(process.argv[2]||path.join(ROOT,'_site'));
 const patched=sourceMode?JSON.parse(execFileSync('python3',['-c','import sys,json,base64;sys.path.insert(0,"scripts");from intmed_shared_account_adapter import expected_adapted_files;print(json.dumps({k:base64.b64encode(v).decode() for k,v in expected_adapted_files(sys.argv[1]).items()}))',source],{cwd:ROOT,encoding:'utf8'})):{};
+// Exercise the real compiled document shape with the production middleware.
+const compiledEntry=sourceMode?Buffer.from(patched['index.html'],'base64'):await fs.readFile(path.join(artifact,'intmed','index.html'));
+const documentResponse=await siteMiddleware({
+ request:new Request('https://drgerami-md.ir/intmed/?connection=document'),
+ env:{},
+ next:()=>new Response(compiledEntry,{headers:{'Content-Type':'text/html; charset=utf-8'}})
+});
+assert.equal(documentResponse.status,200);
+assert.match(documentResponse.headers.get('Cache-Control'),/private, no-store/);
+const documentHtml=await documentResponse.text();
+assert.match(documentHtml,/<script type="application\/json" id="intmed-document-entry">\{"authenticated":false\}<\/script><script type="application\/json" id="intmed-shared-scripts">/);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.png':'image/png'};
 const server=http.createServer(async(req,res)=>{
  try{

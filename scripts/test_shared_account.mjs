@@ -52,7 +52,7 @@ try{
  const documentPath='/intmed/?connection=document';
  const documentEntry=(headers={},method='GET',path=documentPath)=>gate({
   request:new Request(origin+path,{method,headers}),env:{},
-  next:()=>new Response('<!doctype html><html><head><title>IntMed</title></head><body>shell</body></html>',{headers:{'Content-Type':'text/html','ETag':'test-etag','Access-Control-Allow-Origin':'*'}})
+  next:()=>new Response('<meta charset="utf-8"><title>IntMed</title><div>shell</div><script type="application/json" id="intmed-shared-scripts">[]</script>',{headers:{'Content-Type':'text/html','ETag':'test-etag','Access-Control-Allow-Origin':'*'}})
  });
  const privateDocument=await documentEntry({Cookie:cookie});
  assert.equal(privateDocument.status,200);
@@ -62,6 +62,9 @@ try{
  assert.equal(privateDocument.headers.has('Access-Control-Allow-Origin'),false);
  const privateHtml=await privateDocument.text();
  assert.match(privateHtml,/id="intmed-document-entry">\{"authenticated":true/);
+ assert(privateHtml.indexOf('id="intmed-document-entry"')<privateHtml.indexOf('id="intmed-shared-scripts"'));
+ const missingShell=await gate({request:new Request(origin+documentPath,{headers:{Cookie:cookie}}),env:{},next:()=>new Response('<p>Wrong asset</p>',{headers:{'Content-Type':'text/html'}})});
+ assert.equal(missingShell.status,503);assert(!(await missingShell.text()).includes(entryValue.account.id));
  assert(!privateHtml.includes(session.access_token)&&!privateHtml.includes(session.refresh_token));
  const anonHtml=await (await documentEntry()).text();
  assert.match(anonHtml,/id="intmed-document-entry">\{"authenticated":false\}/);
