@@ -333,6 +333,10 @@ exact-source and root gates before merge. Preserve the concurrent AUS consent re
 Deployment is not confirmed until a release receipt records the exact commit and
 Cloudflare deployment after public checks.
 
+## AUS career coverage and Telegram · 2026-12-09 UTC
+
+The independent AUS release recognises Australian GP alert cards even in generically titled LinkedIn and SEEK emails. Its public career filter includes punctuated GP/VMO titles and exposes backup opportunities and expressions of interest next to the standard listing filters. The Arash Telegram digest follows existing recipient preferences and quiet hours, uses generic authenticated navigation and retains separate verified opportunity alerts. See the AUS audit and the release tag for source details and actual delivery evidence.
+
 ## AUS Gmail and LinkedIn job discovery · 2026-12-08 UTC
 
 The independent AUS release adds an owner-scoped LinkedIn alert filter before mail pagination and a shortcut from LinkedIn career tools to All Leads. Gmail digest parsing preserves a newer canonical alert during archive reads and retains eligible Australian city and state values printed next to an individual job. The private queue keeps advancing when a writing context or an individual input is temporarily unavailable.
