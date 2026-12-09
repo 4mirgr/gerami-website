@@ -20,7 +20,7 @@ globalThis.fetch=async(url,options={})=>{
 };
 try{
  assert.equal(safeNext('/ventilator/'),'/respiratory/ventilator/'); assert.equal(safeNext(undefined),'/');assert.equal(safeNext('/'),'/');assert.equal(safeNext('//evil.test'),'/');
- for(const kind of ['login','signup','recovery']){const {flow}=await newFlow(kind);const callback=await invoke('callback?flow='+flow.state+'&code=synthetic-code',undefined,{Cookie:COOKIE_FLOW+'='+encode(flow)});assert.equal(callback.status,303);assert.equal(callback.headers.get('Location'),kind==='recovery'?'/pages/account.html?reset=1':'/');}
+ for(const kind of ['signup','recovery']){const {flow}=await newFlow(kind);const callback=await invoke('callback?flow='+flow.state+'&code=synthetic-code',undefined,{Cookie:COOKIE_FLOW+'='+encode(flow)});assert.equal(callback.status,303);assert.equal(callback.headers.get('Location'),kind==='recovery'?'/pages/account.html?reset=1':'/');}
  const signup=await invoke('signup',{email:'learner@example.test',username:'learner',name:'Learner',password:'synthetic-password',next:'/respiratory/ventilator/'});
  const flowCookie=signup.headers.getSetCookie()[0].split(';')[0],pending=JSON.parse(Buffer.from(flowCookie.split('=')[1],'base64url').toString());
  const confirmed=await invoke('callback?flow='+pending.state+'&code=synthetic',undefined,{Cookie:flowCookie});
@@ -107,7 +107,7 @@ try{
   role=testRole;
   const expected=testRole==='admin'?tokenPanel:'/';
   assert.equal((await nativeLogin(loginEntry)).headers.get('Location'),expected);
-  const {flow}=await newFlow();
+  const {flow}=await newFlow('signup');
   flow.next=tokenPanel;
   const callback=await invoke('callback?flow='+flow.state+'&code=synthetic-code',undefined,{Cookie:COOKIE_FLOW+'='+encode(flow)});
   assert.equal(callback.headers.get('Location'),expected);
@@ -153,7 +153,7 @@ try{
  const logout=await invoke('logout',{}, {Cookie:cookie});assert.equal(logout.status,200);assert(logout.headers.getSetCookie().every(c=>c.includes('Max-Age=0')));
  const cmsOut=await cmsLogout({request:new Request(origin+'/api/cms/session',{method:'DELETE',headers:{Origin:origin,Cookie:cookie}})});assert.equal(cmsOut.status,200);assert(cmsOut.headers.getSetCookie().some(c=>c.startsWith('__Host-gerami-access=;')));
  const formOut=await onRequest({request:new Request(origin+'/api/account/logout',{method:'POST',headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded',Cookie:cookie},body:'csrfmiddlewaretoken=synthetic'})});assert.equal(formOut.status,303);assert.equal(formOut.headers.get('Location'),'/pages/account.html');
- assert.equal((await invoke('google',{})).status,409); // No broken OAuth redirect when provider is disabled.
+ assert.equal((await invoke('google',{})).status,404);
  const badCallback=await invoke('callback');assert.equal(badCallback.status,303);assert.equal(badCallback.headers.get('Location'),'/pages/account.html?error=invalid_callback');
  assert.equal((await invoke('unknown')).status,404);
  console.log('PASS shared account: same-origin CSRF, existing username Auth, server roles, HttpOnly tokens, live revocation, retryable logout and disabled Google.');

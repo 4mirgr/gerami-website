@@ -6,10 +6,8 @@ from urllib.parse import urlsplit, urljoin, parse_qs
 from xml.etree import ElementTree
 
 ORIGIN = 'https://drgerami-md.ir'
+MAINTENANCE_PAGES = ('/', '/pages/appointments', '/projects', '/topics/pulmonology/')
 CHECKS = {
-    '/': b'id="site-public-data"',
-    '/pages/appointments': b'data-booking-consent',
-    '/projects': b'id="ventilator"',
     '/sitemap.xml': b'http://www.sitemaps.org/schemas/sitemap/0.9',
     '/llms.txt': b'/projects#ventilator',
     '/pages/account': b'id="account-forms"',
@@ -20,6 +18,19 @@ CHECKS = {
     '/aus/': b'/aus/assets/',
     '/assets/fonts/Vazirmatn.woff2': b'wOF2',
 }
+
+
+def probe_maintenance(path):
+    request = Request(ORIGIN + path, headers={'User-Agent': 'Gerami-Website-Health/1.0', 'Cache-Control': 'no-cache'})
+    try:
+        with urlopen(request, timeout=20):
+            raise RuntimeError(f'Expected the temporary development page: {path}')
+    except HTTPError as error:
+        with error:
+            if (error.code != 503 or b'id="site-maintenance"' not in error.read(100_000)
+                    or not error.headers.get('Retry-After') or 'no-store' not in error.headers.get('Cache-Control', '')):
+                raise RuntimeError(f'Unexpected maintenance response: {path}') from error
+    return f'PASS production maintenance: {path}'
 
 
 def probe(item):
@@ -73,6 +84,8 @@ if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=3) as pool:
         for result in pool.map(probe, CHECKS.items()):
             print(result)
+    for path in MAINTENANCE_PAGES:
+        print(probe_maintenance(path))
     for path in ('/admin/','/admin/editor.html','/dash/','/respiratory/ventilator/','/echo/'):
         print(probe_admin(path))
     print(probe_echo_media())

@@ -1,5 +1,4 @@
 import {AccountError,upstream,readAccount,accountFromRequest,cookieValue,cookie,clearAccountCookies,sessionCookies,newFlow,encode,decode,safeNext,COOKIE_ACCESS,COOKIE_REFRESH,COOKIE_FLOW} from '../../../server/account.mjs';
-import {AUTH_URL} from '../../../server/shared-auth-config.mjs';
 import {clearCMSCookie} from '../../../server/cms-access.mjs';
 import {googleActor,googleUser,googleContext,googleProviders,authorizeGoogleLink} from '../../../server/google-link.mjs';
 import {intmedEnrollment} from '../../../server/intmed-enrollment.mjs';
@@ -72,7 +71,7 @@ export async function handleAccountRequest(request,path){
    return reply({authenticated:!!account,account,canRefresh:!account&&!!cookieValue(request,COOKIE_REFRESH)});
   }
   if(request.method==='GET'&&path==='providers'){
-   const value=await upstream('/auth/v1/settings');return reply({google:value.external?.google===true,email:value.external?.email===true,signup:value.disable_signup!==true});
+   const value=await upstream('/auth/v1/settings');return reply({google:false,email:value.external?.email===true,signup:value.disable_signup!==true});
   }
   if(request.method==='GET'&&path==='google-connection'){
    const {user,settings}=await googleContext(request,url.searchParams.has('expectedSubject')?url.searchParams.get('expectedSubject'):undefined);
@@ -100,7 +99,7 @@ export async function handleAccountRequest(request,path){
     if(!googleProviders(current).includes('google'))throw new AccountError(409,'google_link_failed');
     return new Response(null,{status:303,headers:{Location:'/pages/account.html?google=returned','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','Set-Cookie':cookie(COOKIE_FLOW,'',0)}});
    }
-   if(!flow||flow.exp<Date.now()||flow.exp>Date.now()+600000||typeof flow.verifier!=='string'||!/^[a-f0-9]{64}$/.test(flow.verifier)||flow.state!==url.searchParams.get('flow')||!url.searchParams.get('code'))throw new AccountError(400,'invalid_callback');
+   if(!['signup','recovery'].includes(flow?.kind)||flow.exp<Date.now()||flow.exp>Date.now()+600000||typeof flow.verifier!=='string'||!/^[a-f0-9]{64}$/.test(flow.verifier)||flow.state!==url.searchParams.get('flow')||!url.searchParams.get('code'))throw new AccountError(400,'invalid_callback');
    const value=await upstream('/auth/v1/token?grant_type=pkce',{body:{auth_code:url.searchParams.get('code'),code_verifier:flow.verifier}});
    const account=await readAccount(value.access_token);
    const headers=new Headers({'Location':flow.kind==='recovery'?'/pages/account.html?reset=1':afterLogin(safeNext(flow.next),account.role),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
@@ -169,13 +168,6 @@ export async function handleAccountRequest(request,path){
    const response=reply({authenticated:false},200,[...clearAccountCookies(),clearCMSCookie()]);
    if(formLogout){response.headers.set('Location','/pages/account.html');return new Response(null,{status:303,headers:response.headers});}
    return response;
-  }
-  if(path==='google'){
-   const settings=await upstream('/auth/v1/settings');if(settings.external?.google!==true)throw new AccountError(409,'google_not_configured');
-   const value=await newFlow();value.flow.next=safeNext(data.next);
-   // Re-encode after setting the safe return path. The verifier stays HttpOnly.
-   const target=new URL(AUTH_URL+'/auth/v1/authorize');target.search=new URLSearchParams({provider:'google',redirect_to:flowRedirect(request,value.flow),code_challenge:value.challenge,code_challenge_method:'s256',scopes:'openid email profile'}).toString();
-   return reply({url:target.href},200,[cookie(COOKIE_FLOW,encode(value.flow),600)]);
   }
   if(path==='google-link'){
    if(data.expectedSubject===undefined)throw new AccountError(400,'invalid_expected_subject');

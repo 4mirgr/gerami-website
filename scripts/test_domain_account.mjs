@@ -3,11 +3,10 @@ import {chromium} from 'playwright';
 const origin=process.env.APPEARANCE_TEST_ORIGIN||'http://127.0.0.1:4173';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
 try{
- const page=await browser.newPage({viewport:{width:390,height:844}});let account=null,failLogout=false,loginRole='user',rejectLogin=false,googleEnabled=false,googleNext,logins=[];
+ const page=await browser.newPage({viewport:{width:390,height:844}});let account=null,failLogout=false,loginRole='user',rejectLogin=false,providerRequests=0,logins=[];
  await page.route('**/api/account/*',async route=>{
   const name=new URL(route.request().url()).pathname.split('/').at(-1);
-  if(name==='providers')return route.fulfill({json:{google:googleEnabled,email:true,signup:true}});
-  if(name==='google'){googleNext=route.request().postDataJSON().next;return route.fulfill({status:409,json:{error:'google_not_configured'}});}
+  if(name==='providers'||name==='google')providerRequests++;
   if(name==='login'){
    if(rejectLogin)return route.fulfill({status:401,json:{error:'account_rejected'}});
    logins.push(route.request().postDataJSON());assert.equal(route.request().headers().origin,origin);
@@ -51,31 +50,23 @@ try{
   account=null;loginRole=role;await page.goto(origin+'/pages/account.html'+(next?'?next='+encodeURIComponent(next):''));if(next==='/respiratory/ventilator/'||next==='/ventilator/')assert.equal(await page.locator('#ventilator-identity').innerText(),'Ventilator');await page.locator('[data-account-form=login] [name=identity]').fill('member');await page.locator('[data-account-form=login] [name=password]').fill('synthetic-password');await page.locator('[data-account-form=login] button').click();await page.waitForURL(origin+target);
  }
  account=null;rejectLogin=true;await page.goto(origin+'/pages/account.html');await page.locator('[data-account-form=login] [name=identity]').fill('member');await page.locator('[data-account-form=login] [name=password]').fill('synthetic-password');await page.locator('[data-account-form=login] button').click();await page.waitForFunction(()=>document.querySelector('#account-status').dataset.kind==='error');assert.equal(new URL(page.url()).pathname,'/pages/account.html');
- assert(await page.locator('#google-signin').isDisabled());assert.equal(await page.locator('#google-signin svg path').count(),4);
- assert.equal(googleNext,undefined);
- googleEnabled=true;await page.locator('#account-retry').click();
- await page.locator('#google-signin').click();await page.waitForFunction(()=>document.querySelector('#account-status').dataset.kind==='error');assert.equal(googleNext,'/');
- // Slow Google settings must not hold the session lock while the user submits a password.
+ assert.equal(await page.locator('#google-signin').count(),0);
+ assert.equal(providerRequests,0,'Password entry should make no Google availability or sign-in requests');
  const entry=await browser.newPage(),adminTarget=origin+'/admin/#auto-posts';
- let releaseSettings,knownAdmin=false;
- const waitingSettings=new Promise(resolve=>releaseSettings=resolve);
+ let knownAdmin=false;
  const manager={id:'synthetic-admin',role:'admin',name:'Staff',username:'staff',email:'staff@example.test'};
  await entry.route('**/api/account/*',async route=>{
   const path=new URL(route.request().url()).pathname;
-  if(path.endsWith('/providers')){await waitingSettings;return route.fulfill({json:{google:true}}).catch(()=>{});}
   if(path.endsWith('/login'))knownAdmin=true;
   return route.fulfill({json:{authenticated:knownAdmin,account:knownAdmin?manager:null}});
  });
  await entry.route('**/admin/',route=>route.fulfill({contentType:'text/html',body:'<h1>Dashboard</h1>'}));
- const settingsRequested=entry.waitForRequest('**/api/account/providers');
  const entryUrl=origin+'/pages/account.html?next='+encodeURIComponent('/admin/#auto-posts');
- try{
-  await entry.goto(entryUrl);await settingsRequested;
-  await entry.locator('[data-account-form=login] [name=identity]').fill('staff');
-  await entry.locator('[data-account-form=login] [name=password]').fill('synthetic-password');
-  await entry.locator('[data-account-form=login] button').click();
-  await entry.waitForURL(adminTarget,{timeout:3500});
- }finally{releaseSettings();}
+ await entry.goto(entryUrl);
+ await entry.locator('[data-account-form=login] [name=identity]').fill('staff');
+ await entry.locator('[data-account-form=login] [name=password]').fill('synthetic-password');
+ await entry.locator('[data-account-form=login] button').click();
+ await entry.waitForURL(adminTarget,{timeout:3500});
  await entry.goto(entryUrl);await entry.waitForURL(adminTarget);
  await entry.goto(entryUrl+'&reset=1');await entry.locator('#account-profile').waitFor({state:'visible'});
  assert.equal(await entry.locator('#password-settings').getAttribute('open'),'');await entry.close();

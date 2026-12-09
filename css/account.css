@@ -69,13 +69,8 @@ body[data-page=account][data-account-state=guest] .account-shell { width: 100%; 
   box-shadow: inset 0 1px 0 #ffffff40,0 3px 7px #00000020;
 }
 .account-page .button-secondary { border-color: var(--account-line); background: var(--account-field); color: var(--account-ink); }
-#google-signin { background: #fff; color: #1f1f1f; border: 1px solid #747775; box-shadow: 0 1px 2px #172b3810; }
-#google-signin svg { flex: none; }
 .account-page button:disabled { cursor: not-allowed; }
-#google-signin:disabled { background: #f2f3f2; color: #595e5c; border-style: dashed; }
 .account-page :is(a,button,input,summary):focus-visible { outline: 3px solid var(--account-action); outline-offset: 3px; }
-.account-divider { display: flex; align-items: center; gap: 14px; margin: 19px 0 12px; color: var(--account-muted); font-size: .84rem; }
-.account-divider::before, .account-divider::after { content: ""; height: 1px; background: var(--account-line); flex: 1; }
 .account-tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 18px; background: var(--account-field); border: 1px solid var(--account-line); border-radius: 14px; }
 .account-tabs button { flex: 1; border: 0; border-radius: 10px; background: transparent; color: var(--account-muted); font-size: .86rem; }
 .account-tabs button[aria-pressed=true] { background: var(--account-action); color: var(--account-action-ink); }

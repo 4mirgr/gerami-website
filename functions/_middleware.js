@@ -3,6 +3,7 @@ import {handleAccountRequest} from './api/account/[[path]].js';
 import {resolveEducationAccess} from '../server/education-access.mjs';
 import {echoCineRange} from '../server/echo-cine-range.mjs';
 import {INTMED_DOCUMENT_ENTRY,intmedDocumentEntry} from '../server/intmed-document-entry.mjs';
+import {isMainSiteDocument,maintenanceResponse} from '../server/site-maintenance.mjs';
 const publicEntry=new Set(['/admin/login','/admin/login.html','/admin/login.mjs','/admin/login.css','/admin/github-session.mjs']);
 const protectedPath=path=>/^\/(?:admin|dash)(?:\/|$)/i.test(path);
 export async function onRequest({request,env,next}){
@@ -84,7 +85,10 @@ export async function onRequest({request,env,next}){
   for(const [name,value] of headers)privateHeaders.set(name,value);
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers:privateHeaders});
  }
- if(!protectedPath(url.pathname)&&!protectedPath(normalized))return next();
+ if(!protectedPath(url.pathname)&&!protectedPath(normalized)){
+  if(['GET','HEAD'].includes(request.method)&&isMainSiteDocument(normalized))return maintenanceResponse(request.method);
+  return next();
+ }
  if(url.pathname!==normalized||/%|\\|\/\//.test(url.pathname)||!/^\/(?:admin|dash)(?:\/|$)/.test(url.pathname))return new Response('Invalid path',{status:400,headers:{'Cache-Control':'no-store'}});
  if(['/admin/login','/admin/login.html'].includes(url.pathname))return new Response(null,{status:302,headers:{Location:'/pages/account.html?next=%2Fadmin%2F','Cache-Control':'no-store'}});
  if(publicEntry.has(url.pathname))return next();

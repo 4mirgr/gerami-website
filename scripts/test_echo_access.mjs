@@ -74,14 +74,14 @@ async function boundaryChecks(){
  const flow=JSON.parse(Buffer.from(flowCookie.split('=')[1],'base64url').toString());
  const confirmed=await invokeAPI('callback?flow='+flow.state+'&code=synthetic-confirmation',undefined,{Cookie:flowCookie});
  assert.equal(confirmed.headers.get('Location'),'/echo/');
- for(const kind of ['login','recovery']){
-  const {flow}=await newFlow(kind);flow.next='/echo/';
-  const returned=await invokeAPI('callback?flow='+flow.state+'&code=synthetic-oauth',undefined,{Cookie:COOKIE_FLOW+'='+encode(flow)});
-  assert.equal(returned.headers.get('Location'),kind==='recovery'?'/pages/account.html?reset=1':'/echo/');
- }
+ const {flow:legacyLogin}=await newFlow('login');
+ const retired=await invokeAPI('callback?flow='+legacyLogin.state+'&code=synthetic-code',undefined,{Cookie:COOKIE_FLOW+'='+encode(legacyLogin)});
+ assert.equal(retired.headers.get('Location'),'/pages/account.html?error=invalid_callback');
+ assert(!retired.headers.getSetCookie().some(c=>c.startsWith('__Host-gerami-access=')));
  const google=await invokeAPI('google',{next:'/echo/'});
- const googleFlow=JSON.parse(Buffer.from(google.headers.getSetCookie()[0].split(';')[0].split('=')[1],'base64url').toString());
- assert.equal(googleFlow.next,'/echo/');
+ assert.equal(google.status,404);
+ assert.equal(google.headers.get('Set-Cookie'),null);
+ assert.equal((await (await invokeAPI('providers')).json()).google,false);
  const intmed=await gate({request:new Request(origin+'/pages/account.html?next=%2Fintmed%2F',{method:'POST',headers:{Origin:origin},body:new URLSearchParams({identity:'echo-learner',password:'synthetic-browser-password'})}),env:{},next:()=>new Response('unexpected form fallback')});
  assert.equal(intmed.headers.get('Location'),'/intmed/');
  console.log('PASS Echo boundary: shared real handlers, all verified roles, anonymous/forged/revoked denial, aliases, private range responses and preserved account returns.');
