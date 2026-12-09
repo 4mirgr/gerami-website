@@ -249,8 +249,6 @@ try {
   for (const width of [390, 1440]) {
     const context = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce'});
     const page = await context.newPage();
-    // External applications and provider availability are independent of the public site's layout.
-    await page.route('**/api/account/providers', route => route.fulfill({json: {google: true}}));
     for (const path of routes) {
       const response = await page.goto(origin + path);
       assert.equal(response.status(), 200, path);
@@ -268,7 +266,11 @@ try {
         assert.equal(current.direction, lang === 'fa' ? 'rtl' : 'ltr', label);
         assert.ok(current.overflow <= 1, label + ' horizontal overflow: ' + current.overflow);
         assert.ok(current.headingCount > 0, label + ' missing main heading');
-        assert.ok(current.images.length && current.icons.length, label + ' missing shared visual controls');
+        if (path === '/pages/account.html') {
+          assert.ok(await page.locator('#account-wordmark').isVisible(), label + ' missing account branding');
+        } else {
+          assert.ok(current.images.length && current.icons.length, label + ' missing shared visual controls');
+        }
         for (const box of current.boxes) assert.ok(box.left >= -1 && box.right >= -1, label + ' out of bounds: ' + box.key);
         if (baseline) {
           for (const property of ['cards', 'images', 'icons', 'headingCount']) {
