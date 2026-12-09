@@ -3,11 +3,10 @@ from html import escape, unescape
 from html.parser import HTMLParser
 import re
 
-LOGOS = {'linkedin': 'linkedin.e14ad9c44fe2388e.svg', 'gmail': 'gmail.4e4a8dd4379ec84a.svg'}
+LINKEDIN_ICON = '<img class="linkedin-mark" src="/assets/optimized/linkedin.e14ad9c44fe2388e.svg" alt="" width="13" height="13" loading="lazy">'
 TOKENS = re.compile(
     r"(?:https?://|www\.|mailto:|tel:)\S+|[\w.!#$%&'*+/=?^_`{|}~-]+@[\w-]+(?:\.[\w-]+)+"
-    r"|(?:[\w-]+\.)+[a-z]{2,}(?:/\S*)?|(?<!\w)(?:(?P<linkedin>linkedin|لینکدین|لینکداین)"
-    r"|(?P<mail>e[-‐‑]?mails?|gmail|ای[‌ -]?میل|جی[‌ -]?میل|پست\s+الکترونیکی?))(?!\w)", re.I)
+    r"|(?:[\w-]+\.)+[a-z]{2,}(?:/\S*)?|(?<!\w)(?P<linkedin>linkedin|لینکدین|لینکداین)(?!\w)", re.I)
 VOID = set('area base br col embed hr img input link meta param source track wbr'.split())
 SKIP = set('script style title template textarea select pre code svg math'.split())
 
@@ -16,14 +15,10 @@ def mark_text(value):
     pieces = []
     offset = 0
     for hit in TOKENS.finditer(value):
-        raw = hit[0]
-        address = re.fullmatch(r"[^@\s:]+@gmail\.com", raw, re.I)
-        if not (address or hit.lastgroup):
+        if not hit.lastgroup:
             continue
-        brand = 'linkedin' if hit.lastgroup == 'linkedin' else 'gmail'
-        icon = f'<img class="{brand}-mark" src="/assets/optimized/{LOGOS[brand]}" alt="" width="13" height="13" loading="lazy">'
-        direction = ' dir="ltr"' if address else ''
-        pieces.extend((escape(value[offset:hit.start()], quote=False), f'<span class="contact-word"{direction}>{icon}{escape(raw, quote=False)}</span>'))
+        pieces.extend((escape(value[offset:hit.start()], quote=False),
+                       f'<span class="contact-word">{LINKEDIN_ICON}{escape(hit[0], quote=False)}</span>'))
         offset = hit.end()
     if not pieces:
         return None
@@ -48,8 +43,11 @@ class PublicContactMarks(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         visible = self.stack[-1][1] if self.stack else False
-        if visible and tag == 'img' and set(attrs.get('class', '').split()) & {'linkedin-mark', 'gmail-mark'}:
-            self.edit(self.get_starttag_text(), '')
+        if tag == 'img':
+            classes = attrs.get('class', '').split()
+            # Strip old serialized email marks even inside previously decorated copy.
+            if 'gmail-mark' in classes or (visible and 'linkedin-mark' in classes):
+                self.edit(self.get_starttag_text(), '')
         if tag not in VOID:
             active = (visible or tag == 'body') and tag not in SKIP and 'data-contact-copy' not in attrs
             active &= attrs.get('aria-hidden') != 'true' and attrs.get('contenteditable', 'false') == 'false'

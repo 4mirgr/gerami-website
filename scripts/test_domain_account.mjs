@@ -26,12 +26,13 @@ try{
  for(const form of await page.locator('form').all())assert.equal(await form.getAttribute('method'),'post','A missing/broken JS module must never put credentials in a URL');
  assert.equal(await page.locator('[data-manager-only]:visible').count(),0);
  await page.locator('[data-account-form="login"] [name=identity]').fill('member');await page.locator('[data-account-form="login"] [name=password]').fill('synthetic-password');
- await page.locator('[data-account-form="login"] button').click();await page.waitForURL(origin+'/');
- await page.goto(origin+'/pages/account.html');await page.locator('#account-profile').waitFor({state:'visible'});
- assert(await page.locator('.account-intro').isHidden());assert(await page.locator('#profile-name').isVisible());
+ await page.locator('[data-account-form="login"] button').click();await page.locator('#account-profile').waitFor({state:'visible'});
+ assert.equal(new URL(page.url()).pathname,'/pages/account.html');
+ await page.reload();await page.locator('#account-profile').waitFor({state:'visible'});
+ assert(await page.locator('#profile-name').isVisible());
  assert.equal(logins.length,1);assert.equal(await page.locator('[data-manager-only]:visible').count(),0);
  assert.equal(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('synthetic-password'))),false);
- assert.equal(await page.locator('.account-signin.is-authenticated').count(),1);
+ assert.equal(await page.locator('.site-header,.site-footer,#google-signin,#google-settings,#google-connection-settings').count(),0);
  assert.equal(await page.locator('#profile-role').textContent(),'کاربر');
  await page.locator('[data-language-toggle]').click();assert.equal(await page.locator('#profile-role').textContent(),'User');
  failLogout=true;await page.locator('#account-logout').click();await page.waitForFunction(()=>document.querySelector('#account-status').dataset.kind==='error');assert.equal(await page.locator('#account-profile:visible').count(),1);
@@ -46,11 +47,13 @@ try{
  assert.equal(await page.locator('a[href*="chatgpt.site"],a[href*="signin-with-chatgpt"]').count(),0);
  await page.route('**/clinic/**',r=>r.fulfill({contentType:'text/html',body:'<h1>Synthetic clinic destination</h1>'}));
  await page.route('**/admin/**',r=>r.fulfill({contentType:'text/html',body:'<h1>Synthetic admin destination</h1>'}));
- for(const [role,next,target] of [['admin','','/'],['user','/clinic/','/clinic/portal/'],['secretary','/clinic/portal/','/clinic/'],['admin','/admin/#dashboard','/admin/#dashboard'],['admin','/admin/#auto-posts','/admin/#auto-posts'],['user','/respiratory/ventilator/','/respiratory/ventilator/'],['user','/ventilator/','/respiratory/ventilator/'],['user','https://evil.test/','/']]){
-  account=null;loginRole=role;await page.goto(origin+'/pages/account.html'+(next?'?next='+encodeURIComponent(next):''));if(next==='/respiratory/ventilator/'||next==='/ventilator/')assert.equal(await page.locator('#ventilator-identity').innerText(),'Ventilator');await page.locator('[data-account-form=login] [name=identity]').fill('member');await page.locator('[data-account-form=login] [name=password]').fill('synthetic-password');await page.locator('[data-account-form=login] button').click();await page.waitForURL(origin+target);
+ for(const [role,next,target] of [['admin','','profile'],['user','/','/'],['user','/clinic/','/clinic/portal/'],['secretary','/clinic/portal/','/clinic/'],['admin','/admin/#dashboard','/admin/#dashboard'],['admin','/admin/#auto-posts','/admin/#auto-posts'],['user','/respiratory/ventilator/','/respiratory/ventilator/'],['user','/ventilator/','/respiratory/ventilator/'],['user','https://evil.test/','profile']]){
+  account=null;loginRole=role;await page.goto(origin+'/pages/account.html'+(next?'?next='+encodeURIComponent(next):''));if(next==='/respiratory/ventilator/'||next==='/ventilator/')assert.equal(await page.locator('#ventilator-identity img').getAttribute('alt'),'Ventilator');await page.locator('[data-account-form=login] [name=identity]').fill('member');await page.locator('[data-account-form=login] [name=password]').fill('synthetic-password');await page.locator('[data-account-form=login] button').click();if(target==='profile'){
+   await page.locator('#account-profile').waitFor({state:'visible'});assert.equal(new URL(page.url()).pathname,'/pages/account.html');
+  }else await page.waitForURL(origin+target);
  }
  account=null;rejectLogin=true;await page.goto(origin+'/pages/account.html');await page.locator('[data-account-form=login] [name=identity]').fill('member');await page.locator('[data-account-form=login] [name=password]').fill('synthetic-password');await page.locator('[data-account-form=login] button').click();await page.waitForFunction(()=>document.querySelector('#account-status').dataset.kind==='error');assert.equal(new URL(page.url()).pathname,'/pages/account.html');
- assert.equal(await page.locator('#google-signin').count(),0);
+ assert.equal(await page.locator('.site-header,.site-footer,#google-signin,#google-settings,#google-connection-settings').count(),0);
  assert.equal(providerRequests,0,'Password entry should make no Google availability or sign-in requests');
  const entry=await browser.newPage(),adminTarget=origin+'/admin/#auto-posts';
  let knownAdmin=false;

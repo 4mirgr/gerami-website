@@ -392,7 +392,7 @@ body::before { background:var(--glass-art) center/cover no-repeat; background-co
 .footer-grid>div { min-width:0; padding:12px 16px; border:1px solid var(--line); border-radius:14px; }
 .footer-grid h2,.footer-grid p { margin-block:4px; }
 .contact-word { unicode-bidi:isolate; }
-img:is(.linkedin-mark,.gmail-mark) {
+img.linkedin-mark {
   display:inline-block; width:.85em; height:.85em; max-width:none; object-fit:contain;
   vertical-align:-.08em; margin:0; margin-inline-end:.22em; border-radius:0;
 }

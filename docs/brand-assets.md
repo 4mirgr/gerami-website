@@ -10,4 +10,4 @@ Use the user-supplied Drive folder `logo / wallpaper` (`1fyoUZlBbHa73hZBFcUgRrNJ
 
 Validated with the existing public site, admin and 48-combination browser suites. No external requests are introduced on public pages.
 
-The inline Gmail mark is served from the site’s optimized assets. The source is the [Gmail vector in the Logos collection](https://github.com/gilbarbara/logos/blob/main/logos/google-gmail.svg).
+Email labels and addresses appear as plain text in both languages. Contact links keep their destinations and LinkedIn labels retain their inline mark.

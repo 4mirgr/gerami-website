@@ -13,12 +13,12 @@ for(const path of ['/', '/?lang=en', '/index.html?studio-preview=1', '/index', '
  assert.match(result.headers.get('Retry-After'),/^\d+$/);
  const html=await result.text();
  assert.match(html,/id="site-maintenance"/);
- assert.match(html,/\/assets\/identity\/logo-day\.webp/);
+ assert.match(html,/\/assets\/identity\/logo-night\.webp/);
  assert.match(html,/\/legacy-intmed-links\.js/);
 }
 const head=await gate({request:new Request(origin+'/',{method:'HEAD'}),env,next:()=>new Response('unexpected')});
 assert.equal(head.status,503);assert.equal(await head.text(),'');
-for(const path of ['/pages/account', '/pages/account.html?mode=recover', '/pages/privacy', '/api/account/session', '/assets/identity/logo-day.webp', '/legacy-intmed-links.js', '/clinic/portal/', '/respiratory/', '/respiratory/spirometry/', '/taleghani/', '/mrg/', '/intmed/', '/projects/another-app/']){
+for(const path of ['/pages/account', '/pages/account.html?mode=recover', '/pages/privacy', '/api/account/session', '/assets/identity/logo-night.webp', '/legacy-intmed-links.js', '/clinic/portal/', '/respiratory/', '/respiratory/spirometry/', '/taleghani/', '/mrg/', '/intmed/', '/projects/another-app/']){
  assert.equal(await (await visit(path)).text(),'private-editor-document',path);
 }
 for(const entry of ['/respiratory/ventilator','/respiratory/ventilator/','/respiratory/ventilator/index.html']){

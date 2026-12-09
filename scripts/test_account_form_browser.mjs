@@ -35,7 +35,13 @@ try{
   }
  }
  await page.locator('[data-account-mode=login]').click();assert((await page.locator('.account-card').boundingBox()).width<=520,'Login remains compact after leaving wide signup');
- await page.goto(origin+'/pages/account.html');const beforeTheme=await page.locator('html').getAttribute('data-theme');await page.locator('#account-card-theme').click();assert.notEqual(await page.locator('html').getAttribute('data-theme'),beforeTheme);const beforeLang=await page.locator('html').getAttribute('lang');await page.locator('#account-card-language').click();assert.notEqual(await page.locator('html').getAttribute('lang'),beforeLang);await page.locator('[data-account-mode=signup]').click();
+ await page.goto(origin+'/pages/account.html');
+ assert((await page.locator('#ventilator-identity img').getAttribute('src')).includes('logo-night.webp'));
+ assert.equal(await page.locator('.account-modes button:visible svg').count(),2);
+ assert.equal(await page.locator('.site-header,.site-footer,#google-settings,#google-signin').count(),0);
+ await page.locator('[data-account-mode=recover]').click();await page.locator('[data-account-form=recover] [name=email]').waitFor();
+ await page.locator('[data-account-mode=login]').click();assert.equal(await page.locator('[data-account-form=login] [name=identity]').evaluate(el=>el===document.activeElement),true);
+ const beforeTheme=await page.locator('html').getAttribute('data-theme');await page.locator('#account-card-theme').click();assert.notEqual(await page.locator('html').getAttribute('data-theme'),beforeTheme);const beforeLang=await page.locator('html').getAttribute('lang');await page.locator('#account-card-language').click();assert.notEqual(await page.locator('html').getAttribute('lang'),beforeLang);await page.locator('[data-account-mode=signup]').click();
  const form=page.locator('[data-account-form=signup]');await form.locator('[name=name]').fill('Synthetic learner');await form.locator('[name=email]').fill('synthetic@example.test');await form.locator('[name=username]').fill('synthetic');await form.locator('[name=password]').fill('synthetic-password');
  await form.locator('[name=passwordConfirm]').fill('different-password');assert.equal(await form.locator('[name=passwordConfirm]').evaluate(el=>el.checkValidity()),false);await form.locator('button[type=submit]').click();assert.equal(submissions.length,0);
  await form.locator('[name=passwordConfirm]').fill('synthetic-password');await form.locator('[name=degree]').selectOption('سایر');assert.equal(await form.locator('[name=specialty]').evaluate(el=>el.required),true);await form.locator('[name=specialty]').fill('Public health');

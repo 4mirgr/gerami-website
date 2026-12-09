@@ -22,21 +22,26 @@ const validPassword=value=>typeof value==='string'&&value.length>=12&&value.leng
 const email=value=>typeof value==='string'&&value.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const flowRedirect=(request,flow)=>new URL('/api/account/callback?flow='+flow.state,new URL(request.url).origin).href;
 async function accepted(session,extraCookies=[]){const account=await readAccount(session.access_token);return reply({authenticated:true,account},200,[...sessionCookies(session),...extraCookies]);}
+function accountNext(value){
+ const next=safeNext(value);
+ return next==='/'&&value!=='/'?null:next;
+}
 function loginNext(url,request){
- if(url.searchParams.has('next'))return safeNext(url.searchParams.get('next'));
+ if(url.searchParams.has('next'))return accountNext(url.searchParams.get('next'));
  // Older account forms submit directly to the API with the return address in their referrer.
  try{
   const page=new URL(request.headers.get('Referer'));
-  if(page.origin===url.origin&&['/pages/account','/pages/account.html'].includes(page.pathname))return safeNext(page.searchParams.get('next'));
+  if(page.origin===url.origin&&['/pages/account','/pages/account.html'].includes(page.pathname))return accountNext(page.searchParams.get('next'));
  }catch{}
- return '/';
+ return null;
 }
 function accountPage(next){
- return '/pages/account.html'+(next==='/'?'':'?'+new URLSearchParams({next}));
+ return '/pages/account.html'+(next?'?'+new URLSearchParams({next}):'');
 }
 function afterLogin(next,role){
+ if(!next)return '/pages/account.html';
  if(next.startsWith('/clinic/'))return ['admin','secretary'].includes(role)?'/clinic/':'/clinic/portal/';
- if(next.startsWith('/admin/')&&role!=='admin')return '/';
+ if((next.startsWith('/admin/')||next.startsWith('/dash/'))&&role!=='admin')return '/pages/account.html';
  return next;
 }
 const loginErrors={
@@ -102,7 +107,7 @@ export async function handleAccountRequest(request,path){
    if(!['signup','recovery'].includes(flow?.kind)||flow.exp<Date.now()||flow.exp>Date.now()+600000||typeof flow.verifier!=='string'||!/^[a-f0-9]{64}$/.test(flow.verifier)||flow.state!==url.searchParams.get('flow')||!url.searchParams.get('code'))throw new AccountError(400,'invalid_callback');
    const value=await upstream('/auth/v1/token?grant_type=pkce',{body:{auth_code:url.searchParams.get('code'),code_verifier:flow.verifier}});
    const account=await readAccount(value.access_token);
-   const headers=new Headers({'Location':flow.kind==='recovery'?'/pages/account.html?reset=1':afterLogin(safeNext(flow.next),account.role),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+   const headers=new Headers({'Location':flow.kind==='recovery'?'/pages/account.html?reset=1':afterLogin(accountNext(flow.next),account.role),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
    for(const c of [...sessionCookies(value),cookie(COOKIE_FLOW,'',0)])headers.append('Set-Cookie',c);
    return new Response(null,{status:303,headers});
   }
@@ -184,7 +189,7 @@ export async function handleAccountRequest(request,path){
    const value=await newFlow(path==='recover'?'recovery':'signup');
    const body={email:data.email.trim().toLowerCase(),code_challenge:value.challenge,code_challenge_method:'s256'};
    if(path==='signup'){
-    value.flow.next=safeNext(data.next);
+    value.flow.next=accountNext(data.next);
     value.cookie=cookie(COOKIE_FLOW,encode(value.flow),600);
     if(!validPassword(data.password)||typeof data.username!=='string'||!/^[a-z0-9_.-]{3,64}$/.test(data.username)||typeof data.name!=='string'||!data.name.trim()||data.name.length>100)throw new AccountError(400,'invalid_signup');
     if(data.passwordConfirm!==undefined&&data.passwordConfirm!==data.password)throw new AccountError(400,'password_mismatch');

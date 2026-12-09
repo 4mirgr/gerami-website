@@ -20,7 +20,7 @@ globalThis.fetch=async(url,options={})=>{
 };
 try{
  assert.equal(safeNext('/ventilator/'),'/respiratory/ventilator/'); assert.equal(safeNext(undefined),'/');assert.equal(safeNext('/'),'/');assert.equal(safeNext('//evil.test'),'/');
- for(const kind of ['signup','recovery']){const {flow}=await newFlow(kind);const callback=await invoke('callback?flow='+flow.state+'&code=synthetic-code',undefined,{Cookie:COOKIE_FLOW+'='+encode(flow)});assert.equal(callback.status,303);assert.equal(callback.headers.get('Location'),kind==='recovery'?'/pages/account.html?reset=1':'/');}
+ for(const kind of ['signup','recovery']){const {flow}=await newFlow(kind);const callback=await invoke('callback?flow='+flow.state+'&code=synthetic-code',undefined,{Cookie:COOKIE_FLOW+'='+encode(flow)});assert.equal(callback.status,303);assert.equal(callback.headers.get('Location'),kind==='recovery'?'/pages/account.html?reset=1':'/pages/account.html');}
  const signup=await invoke('signup',{email:'learner@example.test',username:'learner',name:'Learner',password:'synthetic-password',next:'/respiratory/ventilator/'});
  const flowCookie=signup.headers.getSetCookie()[0].split(';')[0],pending=JSON.parse(Buffer.from(flowCookie.split('=')[1],'base64url').toString());
  const confirmed=await invoke('callback?flow='+pending.state+'&code=synthetic',undefined,{Cookie:flowCookie});
@@ -88,6 +88,9 @@ try{
   if(path.startsWith('/api/account/'))return onRequest({request});
   return gate({request,env:{},next:()=>new Response('unexpected asset fallback',{status:405})});
  }
+ for(const [suffix, destination] of [['','/pages/account.html'],['?next=%2F','/'],['?next=https%3A%2F%2Fexample.test','/pages/account.html']]){
+  assert.equal((await nativeLogin('/pages/account'+suffix)).headers.get('Location'),destination);
+ }
  const nativeDocumentEntry=await nativeLogin('/pages/account?'+new URLSearchParams({next:documentPath}));
  assert.equal(nativeDocumentEntry.headers.get('Location'),documentPath);
  const oldNative=await nativeLogin('/pages/account?next=%2Fventilator%2F');
@@ -105,7 +108,7 @@ try{
  assert.equal(new URL(loginEntry,origin).searchParams.get('next'),tokenPanel);
  for(const testRole of ['admin','user','secretary']){
   role=testRole;
-  const expected=testRole==='admin'?tokenPanel:'/';
+  const expected=testRole==='admin'?tokenPanel:'/pages/account.html';
   assert.equal((await nativeLogin(loginEntry)).headers.get('Location'),expected);
   const {flow}=await newFlow('signup');
   flow.next=tokenPanel;

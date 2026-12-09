@@ -151,56 +151,53 @@ async function verifyArchiveFallback(context) {
 async function verifyContactMarks(page, path, language) {
   const report = await page.evaluate(() => {
     const issues = [];
-    const counts = {linkedin: 0, gmail: 0};
+    let linkedinCount = 0;
+    if (document.querySelector('img.gmail-mark, img[src*="/gmail."]')) issues.push('Decorative email mark remains');
     const used = new Set();
     const shows = el => el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
-    const words = /\bLinkedIn\b|لینکدین|\b[\w.%+-]+@gmail\.com\b|\be-?mail\b|\bGmail\b|(?<![\p{L}\p{N}_])(?:ای[‌ -]?میل|جی[‌ -]?میل|پست\s+الکترونیک(?:ی)?)(?![\p{L}\p{N}_])/giu;
+    const words = /\bLinkedIn\b|لینکدین|لینکداین/giu;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const el = node.parentElement;
       if (!el || !shows(el) || el.closest('code,pre,script,style,textarea,select,[contenteditable=true]')) continue;
       const plain = node.textContent.replace(/(?:https?:\/\/|www\.)[^\s]+/gi, '');
       for (const match of plain.matchAll(words)) {
-        const kind = /linkedin|لینکدین/i.test(match[0]) ? 'linkedin' : 'gmail';
-        counts[kind]++;
-        const selector = 'img.' + kind + '-mark';
+        linkedinCount++;
+        const selector = 'img.linkedin-mark';
         const candidates = [...el.querySelectorAll(selector), el.previousElementSibling, el.nextElementSibling];
         const mark = candidates.find(icon => icon?.matches(selector) && !used.has(icon) && shows(icon));
         if (!mark) {
-          issues.push('Missing ' + kind + ' mark beside «' + plain.trim() + '» (' + el.tagName + ')');
+          issues.push('Missing LinkedIn mark beside «' + plain.trim() + '» (' + el.tagName + ')');
           continue;
         }
         used.add(mark);
         const rect = mark.getBoundingClientRect();
         const font = parseFloat(getComputedStyle(el).fontSize);
-        const hasBrandArt = mark.getAttribute('src')?.includes('/' + kind + '.');
+        const hasBrandArt = mark.getAttribute('src')?.includes('/linkedin.');
         if (mark.getAttribute('alt') !== '' || !hasBrandArt || Math.max(rect.width, rect.height) > font * 1.35 || rect.width < Math.min(8, font * .45))
           issues.push('Oversized, undersized or non-decorative mark for ' + match[0]);
       }
     }
-    for (const mark of document.querySelectorAll('img.linkedin-mark, img.gmail-mark')) {
+    for (const mark of document.querySelectorAll('img.linkedin-mark')) {
       if (shows(mark) && !used.has(mark)) issues.push('Unpaired or duplicate ' + mark.className);
     }
-    return {counts, issues};
+    return {linkedinCount, issues};
   });
   const label = path + ' ' + language;
   assert.deepEqual(report.issues, [], label);
   if (path === '/pages/account.html') {
     assert.equal(await page.locator('.site-header').isHidden(), true, label + ' guest header stays hidden');
     assert.equal(await page.locator('.site-footer').isHidden(), true, label + ' guest footer stays hidden');
-    assert.equal(report.counts.linkedin, 0, label + ' standalone guest form has no visible footer label');
-    const nav = page.locator('.account-entry-links');
-    assert.equal(await nav.isVisible(), true, label + ' missing card navigation');
-    assert.equal(await nav.locator('a[href="/"]').innerText(), language === 'fa' ? 'صفحه اصلی' : 'Home');
-    assert.equal(await nav.locator('a[href="/pages/privacy.html"]').innerText(), language === 'fa' ? 'حریم خصوصی و اطلاعات حساب' : 'Privacy and account information');
-    assert.equal(await nav.getAttribute('aria-label'), language === 'fa' ? 'پیوندهای حساب' : 'Account links');
+    assert.equal(report.linkedinCount, 0, label + ' standalone guest form has no visible footer label');
+    assert.equal(await page.locator('[data-account-mode=signup]').isVisible(), true, label + ' missing signup control');
+    assert.equal(await page.locator('[data-account-mode=recover]').isVisible(), true, label + ' missing recovery control');
     assert.equal(await page.locator('#account-card-language').isVisible(), true, label + ' missing card language control');
     assert.equal(await page.locator('#account-card-theme').isVisible(), true, label + ' missing card theme control');
   } else {
-    assert.ok(report.counts.linkedin >= 1, label + ' missing footer LinkedIn label');
+    assert.ok(report.linkedinCount >= 1, label + ' missing footer LinkedIn label');
   }
   if (path === '/pages/about.html' || path === '/pages/contact.html') {
-    assert.ok(report.counts.linkedin >= 2, label + ' missing profile or contact label');
+    assert.ok(report.linkedinCount >= 2, label + ' missing profile or contact label');
     for (const link of await page.locator('a[data-destination=linkedin]:visible').all()) {
       assert.equal(await link.getAttribute('href'), publicProfile.linkedin, label + ' should open the real profile');
     }
@@ -209,9 +206,7 @@ async function verifyContactMarks(page, path, language) {
     const email = page.locator('a[href^="mailto:"]:visible');
     assert.equal(await email.getAttribute('href'), 'mailto:' + publicProfile.email);
     assert.ok((await email.innerText()).includes(publicProfile.email), label + ' address remains selectable plain text');
-    assert.ok(report.counts.gmail >= 2, label + ' needs icons for both email label and Gmail address');
   }
-  if (path === '/pages/account.html') assert.ok(report.counts.gmail >= 1, label + ' missing visible email form label');
 }
 
 async function verifyUpdatedContactText(page) {
@@ -231,15 +226,12 @@ async function verifyUpdatedContactText(page) {
   });
   const block = page.locator('#dynamic-brand-copy'), copy = block.locator('p');
   await copy.locator('.linkedin-mark').waitFor({state: 'attached'});
-  await copy.locator('.gmail-mark').first().waitFor({state: 'attached'});
-  await page.waitForFunction(() => document.querySelectorAll('#dynamic-brand-copy p img.gmail-mark').length === 2);
   assert.equal(await copy.textContent(), 'LinkedIn · Gmail · dr.gerami+test@gmail.com, care@example.org. میلوپرولیفراتیو و میلودیسپلاستیک');
-  assert.equal(await block.locator('img').count(), 3, 'Code, URLs, other domains and medical words do not get decorative icons');
+  assert.equal(await block.locator('img').count(), 1, 'Only the LinkedIn mention gets a decorative icon');
   await copy.evaluate(el => { el.textContent = 'ایمیل · لینکدین'; });
-  await copy.locator('.gmail-mark').first().waitFor({state: 'attached'});
   await copy.locator('.linkedin-mark').waitFor({state: 'attached'});
   assert.equal(await copy.textContent(), 'ایمیل · لینکدین');
-  assert.equal(await block.locator('img').count(), 2);
+  assert.equal(await block.locator('img').count(), 1);
   assert.equal(await block.locator('code').textContent(), 'LinkedIn and Gmail');
   assert.equal(await block.locator('input').inputValue(), 'reader@gmail.com');
   await block.evaluate(el => el.remove());
@@ -252,7 +244,7 @@ try {
     for (const path of routes) {
       const response = await page.goto(origin + path);
       assert.equal(response.status(), 200, path);
-      await page.waitForSelector('.toolbar-ready', {state:'attached'});
+      if (path !== '/pages/account.html') await page.waitForSelector('.toolbar-ready', {state:'attached'});
       if (articles.some(post => post.status === 'published') && (path === '/' || path === '/pages/blog.html')) {
         if (path === '/') await page.locator('#recent-posts').scrollIntoViewIfNeeded();
         await page.locator('.post-card').first().waitFor({state:'attached'});
@@ -267,7 +259,7 @@ try {
         assert.ok(current.overflow <= 1, label + ' horizontal overflow: ' + current.overflow);
         assert.ok(current.headingCount > 0, label + ' missing main heading');
         if (path === '/pages/account.html') {
-          assert.ok(await page.locator('#account-wordmark').isVisible(), label + ' missing account branding');
+          assert.ok(await page.locator('#ventilator-identity img').isVisible(), label + ' missing account branding');
         } else {
           assert.ok(current.images.length && current.icons.length, label + ' missing shared visual controls');
         }

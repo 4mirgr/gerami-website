@@ -1,5 +1,4 @@
 import {accountAPI,getSession,changed,signOut} from './account-client.mjs';
-import {initGoogleConnection} from './google-connection.mjs';
 import {initIntmedEnrollment} from './intmed-enrollment.mjs';
 // Capture the credential into module-private memory, then remove it before
 // session checks, rendering or any automatic destination navigation.
@@ -11,19 +10,8 @@ let [recoveryPending,recoveryHash]=(()=>{
  return [pending,hash];
 })();
 const root=document.documentElement,status=document.querySelector('#account-status'),forms=document.querySelector('#account-forms'),profile=document.querySelector('#account-profile');
-let account=null,mode=recoveryPending?'recover':'login',busy=false,sessionUnavailable=false;
-const googleSettings=document.querySelector('#google-settings');
-let googleConnection=null,googleConnectionSubject=null;
-function renderGoogleConnection(){
- if(!googleSettings.open||!account)return;
- if(!googleConnection){
-  googleConnectionSubject=account.id;
-  googleConnection=initGoogleConnection(document.querySelector('#google-connection-settings'),{accountAPI,getAccount:()=>account,watchAccount:false});
- }else if(googleConnectionSubject!==account.id){
-  googleConnectionSubject=account.id;void googleConnection.refresh();
- }
-}
-googleSettings.addEventListener('toggle',renderGoogleConnection);
+const requestedMode=new URLSearchParams(location.search).get('mode');
+let account=null,mode=recoveryPending?'recover':['signup','recover'].includes(requestedMode)?requestedMode:'login',busy=false,sessionUnavailable=false;
 const t=(fa,en)=>root.lang==='en'?en:fa;
 const recoveryPanel=document.createElement('section');recoveryPanel.id='recovery-confirmation';recoveryPanel.hidden=!recoveryPending;
 const recoveryNote=document.createElement('p');
@@ -58,6 +46,14 @@ const ventilatorEntry=['/ventilator/','/respiratory/ventilator/'].includes(nextD
 const intmedEntry=['/intmed','/intmed/','/intmed/?connection=document'].includes(nextDestination);
 const intmedDestination=intmedEntry?(nextDestination==='/intmed'?'/intmed/':nextDestination):null;
 const educationDestination=ventilatorEntry?'/respiratory/ventilator/':['/echo','/echo/'].includes(nextDestination)?'/echo/':intmedDestination;
+function signedInDestination(){
+ if(!account)return null;
+ if(educationDestination)return educationDestination;
+ if(/^\/clinic\/(?:portal\/)?$/.test(nextDestination||''))return ['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/';
+ if(adminEntry||/^\/dash\/(?:portal\/)?$/.test(nextDestination||''))return account.role==='admin'?nextDestination:null;
+ if(nextDestination==='/'||/^\/articles\/(?:[a-z0-9-]+\/){1,3}#discussion$/.test(nextDestination||''))return nextDestination;
+ return null;
+}
 initIntmedEnrollment(document.querySelector('#intmed-signup-enrollment'));
 if(educationDestination){
  const badge=document.querySelector('#ventilator-identity');
@@ -65,17 +61,9 @@ if(educationDestination){
  const name=educationDestination==='/echo/'?'EchoLab':intmedEntry?'IntMed':'Ventilator';
  image.src=educationDestination==='/echo/'?'/assets/identity/echo-emblem.svg':intmedEntry?'/intmed/assets/logo.png':image.dataset.icon;
  if(intmedEntry)image.addEventListener('error',()=>{image.src='/assets/identity/intmed-project-icon.webp';},{once:true});
- document.querySelector('#account-wordmark').textContent=name;
+ image.alt=name;image.dataset.altFa=name;image.dataset.altEn=name;
  const returnLink=document.querySelector('#account-return');returnLink.href=educationDestination;returnLink.hidden=false;returnLink.dataset.fa='بازگشت به '+name;returnLink.dataset.en='Back to '+name;returnLink.textContent=t(returnLink.dataset.fa,returnLink.dataset.en);
- badge.querySelector('strong').textContent=name;
- badge.hidden=false;
- const intro=document.querySelector('.account-intro');
- intro.dataset.fa='برای ورود به '+name+' از حساب همین سایت استفاده کنید یا حساب بسازید.';
- intro.dataset.en='Sign in with your website account or create one to open '+name+'.';
- intro.textContent=t(intro.dataset.fa,intro.dataset.en);
 }
-document.querySelector('#account-card-language').addEventListener('click',()=>document.querySelector('[data-language-toggle]').click());
-document.querySelector('#account-card-theme').addEventListener('click',()=>document.querySelector('[data-theme-toggle]').click());
 const signupPassword=document.querySelector('[data-account-form=signup] [name=password]'),signupConfirmation=document.querySelector('[data-account-form=signup] [name=passwordConfirm]');
 function confirmSignupPassword(){signupConfirmation.setCustomValidity(signupConfirmation.value&&signupConfirmation.value!==signupPassword.value?t('تکرار رمز عبور با رمز انتخابی یکسان نیست.','The passwords do not match.'):'');}
 signupPassword.addEventListener('input',confirmSignupPassword);signupConfirmation.addEventListener('input',confirmSignupPassword);
@@ -109,23 +97,17 @@ function message(error){const text=errors[error?.message]||errors.account_unavai
 function render(){
  document.body.dataset.accountState=account&&!recoveryPending?'profile':'guest';
  document.body.dataset.accountMode=mode;
- const themeButton=document.querySelector('#account-card-theme'),dark=root.dataset.theme==='dark';themeButton.textContent=dark?'☀︎':'☾';themeButton.setAttribute('aria-label',dark?t('فعال‌کردن حالت روز','Switch to day mode'):t('فعال‌کردن حالت شب','Switch to night mode'));themeButton.setAttribute('aria-pressed',String(dark));
  const returnLink=document.querySelector('#account-return');if(!returnLink.hidden)returnLink.textContent=t(returnLink.dataset.fa,returnLink.dataset.en);
- const languageButton=document.querySelector('#account-card-language');languageButton.textContent=t('English','فارسی');languageButton.setAttribute('aria-label',t('Switch to English','Switch to Persian'));
  forms.hidden=!!account||recoveryPending;profile.hidden=!account;
  recoveryPanel.hidden=!recoveryPending;
  for(const el of [recoveryNote,recoveryButton,recoveryAgain])el.textContent=t(el.dataset.fa,el.dataset.en);
  recoveryButton.disabled=busy||!recoveryHash;
  document.querySelector('#password-settings').hidden=recoveryPending;
- if(!account&&googleConnection&&googleConnectionSubject!==null){googleConnectionSubject=null;void googleConnection.refresh();}
- renderGoogleConnection();
  const guestTitle=document.querySelector('#guest-title');
  const titles={login:['ورود به حساب','Sign in'],signup:['ساخت حساب','Create account'],recover:['بازیابی رمز عبور','Reset password']};
  [guestTitle.dataset.fa,guestTitle.dataset.en]=titles[mode];
  guestTitle.textContent=t(...titles[mode]);
  guestTitle.hidden=!!account;
- document.querySelector('.account-intro').hidden=!!account||mode!=='login';
- document.querySelector('.account-tabs').setAttribute('aria-label',t('گزینه‌های حساب','Account options'));
  document.querySelector('#account-retry').hidden=!sessionUnavailable;
  document.querySelector('#profile-name').hidden=!account;
  document.querySelector('#profile-role').hidden=!account;
@@ -137,15 +119,17 @@ function render(){
   const managerLink=document.querySelector('.account-actions [data-manager-only]');
   managerLink.hidden=account.role!=='admin';
   managerLink.href=adminEntry?nextDestination:'/admin/';
-  const params=new URLSearchParams(location.search),next=params.get('next'),continueLink=document.querySelector('#account-continue');
-  continueLink.hidden=recoveryPending||!(educationDestination||/^\/(?:dash|clinic)\/(?:portal\/)?$/.test(next||''))||params.has('reauth');
-  if(!continueLink.hidden)continueLink.href=educationDestination||(next.startsWith('/clinic/')?(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/'):next);
+  const params=new URLSearchParams(location.search),destination=signedInDestination(),continueLink=document.querySelector('#account-continue');
+  continueLink.hidden=recoveryPending||!destination||params.has('reauth');
+  if(!continueLink.hidden)continueLink.href=destination;
   if(new URLSearchParams(location.search).has('reset'))document.querySelector('#password-settings').open=true;
  }
  document.querySelectorAll('[data-account-form]').forEach(el=>el.hidden=el.dataset.accountForm!==mode);
- document.querySelectorAll('[data-account-mode]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.accountMode===mode)));
+ document.querySelectorAll('button[data-account-mode]').forEach(el=>{el.hidden=mode==='login'?el.dataset.accountMode==='login':el.dataset.accountMode!=='login';});
+ document.querySelectorAll('.account-policy-link').forEach(el=>{el.hidden=!account&&mode!=='signup';});
+ document.querySelector('.account-entry-links').hidden=returnLink.hidden&&!account&&mode!=='signup';
 }
-document.querySelectorAll('[data-account-mode]').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.accountMode;setStatus();render();}));
+document.querySelectorAll('button[data-account-mode]').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.accountMode;setStatus();render();document.querySelector('[data-account-form]:not([hidden]) input')?.focus();}));
 async function action(task){
  if(busy)return;busy=true;setStatus('در حال بررسی…','Working…');status.dataset.kind='pending';
  const buttons=[...document.querySelectorAll('#account-forms button:not(:disabled),#account-profile button:not(:disabled),#account-retry:not(:disabled),#recovery-confirmation button:not(:disabled)')];buttons.forEach(el=>el.disabled=true);
@@ -157,7 +141,7 @@ for(const form of document.querySelectorAll('form[data-account-form]'))form.addE
   const data=Object.fromEntries(new FormData(form)),result=await accountAPI(form.dataset.accountForm,form.dataset.accountForm==='signup'&&educationDestination?{...data,next:educationDestination}:data);
   form.querySelectorAll('input[type=password]').forEach(el=>el.value='');
   if(result.authenticated){account=result.account;changed(account);setStatus();render();
-   const next=nextDestination;if(/^\/clinic\/(?:portal\/)?$/.test(next||''))location.assign(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/');else if(educationDestination)location.assign(educationDestination);else if((account.role==='admin'&&adminEntry)||/^\/dash\/(?:portal\/)?$/.test(next||'')||/^\/articles\/(?:[a-z0-9-]+\/){1,3}#discussion$/.test(next||''))location.assign(next);else location.assign('/');
+   const destination=signedInDestination();if(destination)location.assign(destination);
   }else{if(form.dataset.accountForm==='recover')setStatus('اگر این ایمیل حساب داشته باشد، لینک بازیابی ارسال می‌شود. ایمیل و پوشه اسپم را بررسی کنید؛ لینک را باز کنید و بازیابی را تایید کنید.','If an account uses this email, a reset link will be sent. Check your email and spam folder, open the link and confirm the reset.');else setStatus('ایمیل و پوشه اسپم را بررسی کنید. لینک تأیید را در همین مرورگر و ظرف ۱۰ دقیقه باز کنید؛ سپس وارد شوید.','Check your email and spam folder. Open the confirmation link in this browser within 10 minutes, then sign in.');status.dataset.kind='success';}
  });
 });
@@ -165,21 +149,20 @@ document.querySelector('#account-logout').addEventListener('click',()=>action(as
 document.querySelector('#password-form').addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;action(async()=>{
  const data=Object.fromEntries(new FormData(form));await accountAPI('password',data);form.reset();setStatus('رمز ذخیره شد.','Password saved.');status.dataset.kind='success';
 });});
-document.querySelector('#account-retry').addEventListener('click',()=>action(async()=>{account=await getSession();sessionUnavailable=false;setStatus();render();}));
+document.querySelector('#account-retry').addEventListener('click',()=>action(initialize));
 new MutationObserver(render).observe(root,{attributes:true,attributeFilter:['lang','data-theme']});
 addEventListener('account:changed',event=>{account=event.detail;render();});
 async function initialize(){
  try{
- account=await getSession();render();
+ account=await getSession();sessionUnavailable=false;setStatus();render();
  if(recoveryPending&&!recoveryHash)message({message:'invalid_recovery_link'});
  const params=new URLSearchParams(location.search);
- if(account&&(params.has('google')||params.has('google_error'))){googleSettings.open=true;renderGoogleConnection();}
  if(params.has('logout')&&account)setStatus('برای خروج، دکمه خروج از حساب را بزنید.','Use Sign out to end your session.');
+ if(account&&!recoveryPending&&mode==='recover')setStatus(...errors.recovery_sign_out);
  if(params.has('reauth')&&account)setStatus('برای ادامه، از حساب خارج شوید و دوباره وارد شوید.','To continue, sign out and sign in again.');
  if(['invalid_callback','account_unavailable'].includes(params.get('error')))message({message:params.get('error')});
- if(!recoveryPending&&account?.role==='admin'&&adminEntry&&!['reset','error','reauth','logout'].some(key=>params.has(key))){location.replace(nextDestination);return;}
- if(!recoveryPending&&account&&educationDestination&&!['reset','error','reauth','logout'].some(key=>params.has(key)))location.replace(educationDestination);
- if(!recoveryPending&&account&&/^\/clinic\/(?:portal\/)?$/.test(params.get('next')||'')&&!['reset','error','reauth','logout'].some(key=>params.has(key)))location.replace(['admin','secretary'].includes(account.role)?'/clinic/':'/clinic/portal/');
+ const destination=signedInDestination();
+ if(destination&&!recoveryPending&&mode==='login'&&!['reset','error','reauth','logout'].some(key=>params.has(key)))location.replace(destination);
 }catch(error){sessionUnavailable=true;message(error);render();}
 }
 initialize();

@@ -13,7 +13,7 @@ export async function onRequest({request,env,next}){
  if(url.hostname==='gerami-website.pages.dev'&&['GET','HEAD'].includes(request.method)&&/^\/(?:intmed(?:\/|\/index(?:\.html)?)?|pages\/account(?:\.html)?\/?)$/.test(url.pathname)){
   const accountEntry=url.pathname.startsWith('/pages/account');
   const target=new URL(accountEntry?'/pages/account.html':'/intmed/','https://drgerami-md.ir');
-  if(accountEntry){target.searchParams.set('next',safeNext(url.searchParams.get('next')));const mode=url.searchParams.get('mode');if(['login','signup','recover'].includes(mode))target.searchParams.set('mode',mode);}
+  if(accountEntry){if(url.searchParams.has('next'))target.searchParams.set('next',safeNext(url.searchParams.get('next')));const mode=url.searchParams.get('mode');if(['login','signup','recover'].includes(mode))target.searchParams.set('mode',mode);}
   return new Response(null,{status:302,headers:{Location:target.href+'#','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
  }
 

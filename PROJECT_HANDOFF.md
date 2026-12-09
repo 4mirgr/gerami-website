@@ -1,3 +1,7 @@
+## Compact account entry · 2026-12-09
+
+The shared account page uses the owner's metallic emblem in both themes. Guest and signed-in views omit the global toolbar. Sign-in, registration and recovery are local account actions. Google account linking is no longer offered in the profile. Public email labels and addresses use normal text and keep their original links. The maintenance page uses the same metallic emblem.
+
 ## Temporary public site notice and internal sign-in · 2026-12-09
 
 The Pages middleware serves a branded Persian maintenance document for the main homepage, portfolio, articles, topics and public page documents. The temporary response uses HTTP 503 with Retry-After and no-store. Only account and privacy documents remain available under /pages. Project mounts, protected routes, APIs and independent Workers keep their existing handlers. The original source and build of the glass website remain available. To reopen the public site, remove the maintenance branch in the middleware and restore the ordinary public page probes in scripts/live_health.py.

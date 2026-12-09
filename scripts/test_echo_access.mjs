@@ -171,6 +171,21 @@ async function browserChecks(){
    await page.goto(local+'/respiratory/ventilator/');assert.equal(new URL(page.url()).pathname,'/respiratory/ventilator/');
    await page.goto(local+'/pages/account.html?next=%2Fecho%2F');await page.waitForURL(local+'/echo/');
    await page.goto(local+'/pages/account.html?next=%2Fintmed%2F');await page.waitForURL(local+'/intmed/');
+   await page.goto(local+'/pages/account.html');await page.locator('#account-profile').waitFor({state:'visible'});
+   assert.equal(await page.locator('[data-account-form=login]').isVisible(),false);
+   if(role==='user'){
+    await page.goto(local+'/pages/account.html?next=%2Fdash%2F');
+    await page.locator('#account-profile').waitFor({state:'visible'});
+    assert.equal(await page.locator('#account-continue').isVisible(),false);
+    await context.clearCookies({name:COOKIE_ACCESS});
+    const refreshed=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/account/refresh');
+    await page.goto(local+'/pages/account.html?next=%2Fecho%2F');await refreshed;await page.waitForURL(local+'/echo/');
+    fixture.unavailable=true;
+    await page.goto(local+'/pages/account.html?next=%2Fecho%2F');
+    await page.locator('#account-retry').waitFor({state:'visible'});
+    fixture.unavailable=false;
+    await page.locator('#account-retry').click();await page.waitForURL(local+'/echo/');
+   }
    await page.goto(local+'/pages/account.html?next=%2Fecho%2F&reset=1');await page.locator('#account-profile').waitFor({state:'visible'});assert.equal(new URL(page.url()).pathname,'/pages/account.html');
    await page.goto(local+'/pages/account.html?next=%2Fecho%2F&reauth=1');await page.locator('#account-profile').waitFor({state:'visible'});assert.equal(new URL(page.url()).pathname,'/pages/account.html');
    await context.close();
@@ -179,8 +194,8 @@ async function browserChecks(){
   const signup=await browser.newContext(),page=await signup.newPage();let submitted;
   await page.route('**/api/account/signup',route=>{submitted=route.request().postDataJSON();return route.fulfill({json:{confirmationRequired:true}});});
   const protectedRequests=[];page.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/echo/'))protectedRequests.push(request.url());});
-  await page.goto(local+'/pages/account.html?next='+encodeURIComponent(destination));
-  await page.locator('[data-account-mode=signup]').click();
+  await page.goto(local+'/pages/account.html?mode=signup&next='+encodeURIComponent(destination));
+  await page.locator('[data-account-form=signup]').waitFor({state:'visible'});
   for(const [name,value] of Object.entries({email:'learner@example.test',username:'echo-learner',name:'Echo learner',password:'synthetic-browser-password',passwordConfirm:'synthetic-browser-password'}))await page.locator('[data-account-form=signup] [name='+name+']').fill(value);
   const degree=destination==='/intmed/'?'رزیدنت سال ۴':'پرستار';
   await page.locator('#intmed-signup-degree').selectOption(degree);
