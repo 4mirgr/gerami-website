@@ -43,7 +43,7 @@ if(process.argv.includes('--browser')){
  const {chromium}=await import('playwright');
  const {readFile}=await import('node:fs/promises');
  const html=(await readFile(new URL('../pages/account.html',import.meta.url),'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,tag=>tag.includes('/js/account-page.mjs')?tag:'');
- const modules={};for(const name of ['account-page','account-client','google-connection','intmed-enrollment'])modules['/js/'+name+'.mjs']=await readFile(new URL('../js/'+name+'.mjs',import.meta.url),'utf8');
+ const modules={};for(const name of ['account-page','account-client','intmed-enrollment'])modules['/js/'+name+'.mjs']=await readFile(new URL('../js/'+name+'.mjs',import.meta.url),'utf8');
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}}),submitted=[],errors=[];

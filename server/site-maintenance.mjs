@@ -21,8 +21,7 @@ const notice = `<!doctype html>
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 1.25rem; background: #f5f2eb; color: #24292c; font-family: Vazirmatn, Tahoma, sans-serif; text-align: center; }
 main { width: min(100%, 34rem); }
-picture { display: block; margin: 0 auto 2rem; }
-img { width: 7rem; height: 6rem; object-fit: contain; }
+img { display: block; width: 7rem; height: auto; margin: 0 auto 2rem; }
 section { padding: clamp(1.5rem, 5vw, 3rem); background: #fffcf6; border: 1px solid #c8b791; border-radius: 1.25rem; }
 h1 { margin: 0; font-size: clamp(1.35rem, 4vw, 2rem); line-height: 1.6; }
 p { margin: .85rem 0 0; font-size: 1rem; line-height: 1.9; }
@@ -31,7 +30,7 @@ p { margin: .85rem 0 0; font-size: 1rem; line-height: 1.9; }
 <script src="/legacy-intmed-links.js" defer></script>
 </head><body>
 <main id="site-maintenance">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="/assets/identity/logo-night.webp"><img src="/assets/identity/logo-day.webp" width="192" height="133" alt="لوگوی دکتر امیرهوشنگ گرامی"></picture>
+  <img src="/assets/identity/logo-night.webp" width="192" height="192" alt="لوگوی دکتر امیرهوشنگ گرامی">
   <section aria-labelledby="notice-title">
     <h1 id="notice-title">سایت در حال توسعه و تکمیل است</h1>
     <p>از صبر و شکیبایی شما سپاسگزارم.</p>

@@ -63,7 +63,6 @@ def main():
         if not ready:
             raise RuntimeError('Preview server did not become ready')
         run(['node', 'scripts/test_echo_access.mjs', '--browser'])
-        run(['node', 'scripts/test_google_connection.mjs', '--browser'])
         run(['node', 'scripts/test_intmed_enrollment.mjs', '--browser'])
         run(['node', 'scripts/test_intmed_shared_language.mjs', '--browser'])
         for script in BROWSERS:

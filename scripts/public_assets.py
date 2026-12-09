@@ -76,7 +76,7 @@ def optimize_public_assets(site):
 
     for path in sources:emit(path)
     pages=[site/'index.html',*sorted((site/'pages').glob('*.html')),*sorted((site/'topics').rglob('*.html')),*sorted((site/'articles').rglob('*.html'))]
-    preloads=[mapping[p] for p in sources if p.suffix=='.mjs' and p.name not in ('account-page.mjs', 'google-connection.mjs','intmed-enrollment.mjs','intmed-shared-session.mjs','toolbar-search.mjs','search-index.mjs')]
+    preloads=[mapping[p] for p in sources if p.suffix=='.mjs' and p.name not in ('account-page.mjs', 'intmed-enrollment.mjs','intmed-shared-session.mjs','toolbar-search.mjs','search-index.mjs')]
     inline_css_max_bytes=0
     for page in pages:
         text=page.read_text()
@@ -151,7 +151,10 @@ def optimize_public_assets(site):
             return tag[:-1]+' loading="lazy">'
         text=re.sub(r'<img\b[^>]*>',lazy_art,text,flags=re.I)
         inline_css_max_bytes=max(inline_css_max_bytes,css_bytes)
-        text=text.replace('</head>',''.join('<link rel="modulepreload" href="'+url+'">' for url in preloads)+'</head>',1)
+        page_preloads = preloads
+        if page == site/'pages/account.html':
+            page_preloads = [mapping[site/'js'/name] for name in ('account-page.mjs', 'account-client.mjs', 'intmed-enrollment.mjs')]
+        text=text.replace('</head>',''.join('<link rel="modulepreload" href="'+url+'">' for url in page_preloads)+'</head>',1)
         page.write_text(text)
     with (site/'_headers').open('a') as handle:
         handle.write('/assets/runtime/*\n  Cache-Control: public, max-age=31536000, immutable\n/assets/optimized/*\n  Cache-Control: public, max-age=31536000, immutable\n')
