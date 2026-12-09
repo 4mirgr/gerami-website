@@ -89,6 +89,35 @@ try{
   assert.equal(await spirometry.locator('html').getAttribute('lang'),'fa');
   assert.equal(await spirometry.locator('html').getAttribute('dir'),'rtl');
   assert.equal(spirometry.url(),chapterUrl);
+  await spirometry.locator('[data-nav=cases]').click();
+  await spirometry.locator('.workshop-card').first().click();
+  const workshopUrl=spirometry.url();
+  const [step,nextStep]=await spirometry.evaluate(async()=>{
+   const {workshops}=await import('./workshop-cases.mjs');
+   return workshops.find(item=>location.hash==='#workshop/'+item.id).steps.slice(0,2);
+  });
+  const choices=spirometry.locator('.workshop-choice'),feedback=spirometry.locator('.workshop-feedback');
+  const wrong=(step.correct+1)%step.choices.length;
+  if(step.calculation){
+   await spirometry.locator('[data-calculation-input]').fill(String(step.calculation.answer));
+   await spirometry.locator('[data-check-calculation]').click();
+  }
+  await choices.nth(wrong).click();
+  assert.ok((await feedback.innerText()).includes(step.choices[wrong].why.fa));
+  await languageToggle.click();
+  assert.equal(spirometry.url(),workshopUrl);
+  await choices.nth(step.correct).click();
+  assert.ok((await feedback.innerText()).includes(step.choices[step.correct].why.en));
+  await spirometry.locator('[data-workshop-next]').click();
+  await spirometry.locator('.workshop-progress li:nth-child(2)[aria-current="step"]').waitFor();
+  await languageToggle.click();
+  assert.equal(await spirometry.locator('html').getAttribute('dir'),'rtl');
+  if(nextStep.calculation){
+   assert.equal(await choices.first().isDisabled(),true);
+   await spirometry.locator('[data-calculation-input]').fill(String(nextStep.calculation.answer));
+   await spirometry.locator('[data-check-calculation]').click();
+   assert.equal(await choices.first().isEnabled(),true);
+  }
   const secondTab=await spirometryContext.newPage();
   try{
    const courseUrl=origin+'/respiratory/spirometry/#course';
