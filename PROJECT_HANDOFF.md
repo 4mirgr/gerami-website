@@ -1,3 +1,25 @@
+## Alternate IntMed document sign-in route · 2026-12-09
+
+The owner reproduced the access stall in Safari on MCI, outside the installed
+app. In the corresponding Iranian edge window the entry document and both
+modules returned 200. No access API request appeared before the report. Provider
+logs showed successful requests in the period and did not establish the cause
+of the individual device failure. The www and old Pages addresses redirect to
+the same origin. The native API gateway has a different auth contract.
+
+The ordinary access GET now runs independently of the cookie rotation lock.
+Cookie refresh and writes keep their existing lock. The entry screen links to
+`/intmed/?connection=document`, including before JavaScript runs. This same-origin
+navigation checks the HttpOnly account and live educational approval before
+attaching minimal verified identity metadata to uncached HTML. The marker is
+removed when read, and existing owner-bound API checks still apply to the rest
+of the app. A new signed-out login can return to this exact route. A transient
+failure can reload the same route without forwarding credentials elsewhere.
+
+The fallback avoids the initial access fetch. It still uses the same DNS, edge,
+downstream project and authorized data routes. Production carrier acceptance
+requires testing it on the affected connection.
+
 ## Full IntMed courses and mobile access check · 2026-12-09
 
 The complete self-paced Nephrology and Gastroenterology & Hepatology curricula

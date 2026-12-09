@@ -3,7 +3,8 @@ import {AUTH_URL} from '../../../server/shared-auth-config.mjs';
 import {clearCMSCookie} from '../../../server/cms-access.mjs';
 import {googleActor,googleUser,googleContext,googleProviders,authorizeGoogleLink} from '../../../server/google-link.mjs';
 import {intmedEnrollment} from '../../../server/intmed-enrollment.mjs';
-import {readApprovedIntmedProfile} from '../../../server/intmed-bridge.mjs';
+import {readIntmedEntry} from '../../../server/intmed-bridge.mjs';
+import {INTMED_DOCUMENT_ENTRY} from '../../../server/intmed-document-entry.mjs';
 const reply=(data,status=200,cookies=[])=>{
  const headers=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex,nofollow','Vary':'Cookie'});
  for(const c of cookies)headers.append('Set-Cookie',c);
@@ -66,11 +67,9 @@ export async function handleAccountRequest(request,path){
    return new Response(null,{status:302,headers:{Location:accountPage(loginNext(url,request)),'Cache-Control':'no-store','Vary':'Accept','Referrer-Policy':'no-referrer'}});
   }
   if(request.method==='GET'&&path==='session'){
+   if(url.searchParams.get('app')==='intmed')return reply(await readIntmedEntry(request));
    const account=await accountFromRequest(request);
-   const session={authenticated:!!account,account,canRefresh:!account&&!!cookieValue(request,COOKIE_REFRESH)};
-   if(!account||url.searchParams.get('app')!=='intmed')return reply(session);
-   const profile=await readApprovedIntmedProfile(cookieValue(request,COOKIE_ACCESS),account.id);
-   return reply({...session,profile:{id:profile.id,approved:true,rejected:false,role:profile.role}});
+   return reply({authenticated:!!account,account,canRefresh:!account&&!!cookieValue(request,COOKIE_REFRESH)});
   }
   if(request.method==='GET'&&path==='providers'){
    const value=await upstream('/auth/v1/settings');return reply({google:value.external?.google===true,email:value.external?.email===true,signup:value.disable_signup!==true});
@@ -197,7 +196,7 @@ export async function handleAccountRequest(request,path){
     value.cookie=cookie(COOKIE_FLOW,encode(value.flow),600);
     if(!validPassword(data.password)||typeof data.username!=='string'||!/^[a-z0-9_.-]{3,64}$/.test(data.username)||typeof data.name!=='string'||!data.name.trim()||data.name.length>100)throw new AccountError(400,'invalid_signup');
     if(data.passwordConfirm!==undefined&&data.passwordConfirm!==data.password)throw new AccountError(400,'password_mismatch');
-    const enrollment=value.flow.next==='/intmed/'||data.degree!==undefined?intmedEnrollment(data):{};
+    const enrollment=['/intmed/',INTMED_DOCUMENT_ENTRY].includes(value.flow.next)||data.degree!==undefined?intmedEnrollment(data):{};
     Object.assign(body,{password:data.password,data:{app:'gerami',username:data.username,fullName:data.name.trim(),...enrollment}});
    }
    const result=await upstream('/auth/v1/'+(path==='signup'?'signup':'recover')+'?redirect_to='+encodeURIComponent(flowRedirect(request,value.flow)),{body});

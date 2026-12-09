@@ -1,4 +1,4 @@
-import {AccountError,accountFromRequest,cookieValue,COOKIE_ACCESS} from './account.mjs';
+import {AccountError,accountFromRequest,cookieValue,COOKIE_ACCESS,COOKIE_REFRESH} from './account.mjs';
 import {AUTH_URL,AUTH_PUBLIC_KEY} from './shared-auth-config.mjs';
 
 // The bridge uses the existing user's JWT and upstream RLS/RPC/function checks.
@@ -43,6 +43,12 @@ export async function readApprovedIntmedProfile(token,id){
  const row=Array.isArray(body)?body[0]:body;
  if(row?.id!==id||row.approved!==true||row.rejected===true)invalid(403,'intmed_access_pending');
  return row;
+}
+export async function readIntmedEntry(request){
+ const account=await accountFromRequest(request);
+ if(!account)return {authenticated:false,account:null,canRefresh:!!cookieValue(request,COOKIE_REFRESH)};
+ const profile=await readApprovedIntmedProfile(cookieValue(request,COOKIE_ACCESS),account.id);
+ return {authenticated:true,account,canRefresh:false,profile:{id:profile.id,approved:true,rejected:false,role:profile.role}};
 }
 function safePayload(value,token){
  const text=JSON.stringify(value);

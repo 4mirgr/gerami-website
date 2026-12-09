@@ -2,6 +2,7 @@ import {accountFromRequest,safeNext} from '../server/account.mjs';
 import {handleAccountRequest} from './api/account/[[path]].js';
 import {resolveEducationAccess} from '../server/education-access.mjs';
 import {echoCineRange} from '../server/echo-cine-range.mjs';
+import {INTMED_DOCUMENT_ENTRY,intmedDocumentEntry} from '../server/intmed-document-entry.mjs';
 const publicEntry=new Set(['/admin/login','/admin/login.html','/admin/login.mjs','/admin/login.css','/admin/github-session.mjs']);
 const protectedPath=path=>/^\/(?:admin|dash)(?:\/|$)/i.test(path);
 export async function onRequest({request,env,next}){
@@ -13,6 +14,10 @@ export async function onRequest({request,env,next}){
   const target=new URL(accountEntry?'/pages/account.html':'/intmed/','https://drgerami-md.ir');
   if(accountEntry){target.searchParams.set('next',safeNext(url.searchParams.get('next')));const mode=url.searchParams.get('mode');if(['login','signup','recover'].includes(mode))target.searchParams.set('mode',mode);}
   return new Response(null,{status:302,headers:{Location:target.href+'#','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+ }
+
+ if(request.method==='GET'&&url.pathname+url.search===INTMED_DOCUMENT_ENTRY){
+  return intmedDocumentEntry(request,next);
  }
 
  // Native password submissions retain the account page's return destination, even without JavaScript.

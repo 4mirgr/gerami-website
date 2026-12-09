@@ -49,7 +49,31 @@ try{
  assert.equal((await invoke('session?app=intmed',undefined,{Cookie:cookie})).status,403);
  assert.equal((await invoke('session',undefined,{Cookie:cookie})).status,200);
  intmedApproved=true;
+ const documentPath='/intmed/?connection=document';
+ const documentEntry=(headers={},method='GET',path=documentPath)=>gate({
+  request:new Request(origin+path,{method,headers}),env:{},
+  next:()=>new Response('<!doctype html><html><head><title>IntMed</title></head><body>shell</body></html>',{headers:{'Content-Type':'text/html','ETag':'test-etag'}})
+ });
+ const privateDocument=await documentEntry({Cookie:cookie});
+ assert.equal(privateDocument.status,200);
+ assert.equal(privateDocument.headers.get('Cache-Control'),'private, no-store');
+ assert.match(privateDocument.headers.get('Vary'),/Cookie/);
+ assert.equal(privateDocument.headers.has('ETag'),false);
+ const privateHtml=await privateDocument.text();
+ assert.match(privateHtml,/id="intmed-document-entry">\{"authenticated":true/);
+ assert(!privateHtml.includes(session.access_token)&&!privateHtml.includes(session.refresh_token));
+ const anonHtml=await (await documentEntry()).text();
+ assert.match(anonHtml,/id="intmed-document-entry">\{"authenticated":false\}/);
+ assert(!anonHtml.includes(entryValue.account.id));
+ intmedApproved=false;
+ const deniedDocument=await documentEntry({Cookie:cookie});
+ assert.equal(deniedDocument.status,403);
+ assert.match(await deniedDocument.text(),/"error":"intmed_access_pending"/);
+ intmedApproved=true;
+ const normalHtml=await (await documentEntry({Cookie:cookie},'GET','/intmed/')).text();
+ assert(!normalHtml.includes('intmed-document-entry'));
  revoked=true;
+ assert.match(await (await documentEntry({Cookie:cookie})).text(),/"authenticated":false/);
  assert.equal((await invoke('session?app=intmed',undefined,{Cookie:cookie})).status,401);
  revoked=false;
  // The password form must work even before the account-page module attaches.
@@ -60,6 +84,8 @@ try{
   if(path.startsWith('/api/account/'))return onRequest({request});
   return gate({request,env:{},next:()=>new Response('unexpected asset fallback',{status:405})});
  }
+ const nativeDocumentEntry=await nativeLogin('/pages/account?'+new URLSearchParams({next:documentPath}));
+ assert.equal(nativeDocumentEntry.headers.get('Location'),documentPath);
  const oldNative=await nativeLogin('/pages/account?next=%2Fventilator%2F');
  assert.equal(oldNative.headers.get('Location'),'/respiratory/ventilator/');
  for(const path of [accountPage,'/pages/account.html?next=%2Frespiratory%2Fventilator%2F','/api/account/login']){
@@ -131,7 +157,7 @@ try{
 
 // The account transport must terminate when a mobile connection stalls after
 // headers, and older PWA browsers must not require AbortSignal.timeout.
-const {accountFetchJSON,accountAPI}=await import('../js/account-client.mjs');
+const {accountFetchJSON,accountAPI,getIntmedEntry}=await import('../js/account-client.mjs');
 const nativeAbortSignal=globalThis.AbortSignal,nativeAbortController=globalThis.AbortController,nativeNavigator=Object.getOwnPropertyDescriptor(globalThis,'navigator');
 let transportCalls=[];
 try{
@@ -154,6 +180,8 @@ try{
  await assert.rejects(()=>accountAPI('login',{identity:'synthetic',password:'incorrect'}),error=>error.message==='account_rejected'&&error.status===401);assert.equal(transportCalls.length,1,'Rejected credentials are not retried');
  await assert.rejects(()=>accountFetchJSON('https://other.example/api/account/session'),error=>error.code==='invalid_path');
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request:(_name,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true}))}}});
+ globalThis.fetch=async()=>Response.json({authenticated:true,account:{id:'safe-read'},profile:{id:'safe-read',approved:true,rejected:false}});
+ assert.equal((await getIntmedEntry()).account.id,'safe-read','The first-party entry read must continue while a different tab holds the cookie-rotation lock');
  const nativeSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...rest)=>nativeSetTimeout(fn,ms===12000?10:ms,...rest);
  try{await assert.rejects(()=>accountAPI('session'),error=>error.code==='network_busy'&&error.status===503,'A suspended tab cannot hold the cross-tab session lock forever');}finally{globalThis.setTimeout=nativeSetTimeout;}
  // A lock implementation that ignores abort must also be bounded, and it

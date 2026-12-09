@@ -62,6 +62,36 @@ if(process.argv.includes('--browser')){
   assert.equal(await stalled.evaluate(()=>window.__executed?.length||0),0,'Prefetched code does not execute out of order while the first script is stalled');
   await stalled.clock.fastForward(20001);await stalled.getByText('The application files did not finish loading. Please try again.').waitFor();assert.equal(await stalled.locator('#appRoot').isVisible(),false);assert.equal(await stalled.getByRole('progressbar').count(),0);assert.equal(await stalled.getByRole('button',{name:'Try again'}).count(),1);assert(assetRequests.length>=15,'The verified public assets begin downloading in parallel');
   holdConfig=false;releaseConfig();await stalled.getByRole('button',{name:'Try again'}).click();await stalled.waitForFunction(()=>window.INTMED_SHARED_AUTH?.session?.user?.id==='synthetic-owner'&&!document.getElementById('intmed-shared-status'));await stalled.locator('#appRoot').waitFor({state:'visible'});assert.equal(await stalled.locator('#intmed-shared-status').count(),0);await stalled.close();
+  // The fallback must load over normal page navigation even if session fetches
+  // never reach the application. The embedded identity represents server approval.
+  const documentLane=await browser.newPage();let blockedSessionRequests=0,documentLaneCalls=0,unblockOriginal;
+  const blockedOriginal=new Promise(resolve=>unblockOriginal=resolve);
+  await documentLane.route('https://document-lane.test/**',async route=>{
+   const url=new URL(route.request().url());
+   if(modules[url.pathname])return route.fulfill({contentType:'text/javascript',body:modules[url.pathname]});
+   if(url.pathname==='/api/account/session'){
+    blockedSessionRequests++;
+    await blockedOriginal;
+    return route.abort().catch(()=>{});
+   }
+   if(url.pathname==='/intmed/'){
+    const alternate=url.searchParams.get('connection')==='document';
+    if(alternate)documentLaneCalls++;
+    const verification=alternate?'<script type="application/json" id="intmed-document-entry">'+JSON.stringify({authenticated:true,account:fixtureAccount,profile:{id:fixtureAccount.id,approved:true,rejected:false}})+'</script>':'';
+    return route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><div id="appRoot" style="display:none">private</div><div id="loginGate">native</div>'+verification+'<script type="application/json" id="intmed-shared-scripts">'+paths+'</script><script type="module" src="/js/intmed-shared-session.mjs"></script>'});
+   }
+   const script=url.pathname==='/intmed/config.js'?'window.IntMedBackend={resumeSignIn:async()=>({session:{user:{id:"synthetic-owner"}}})};':'';
+   return route.fulfill({contentType:'text/javascript',body:script});
+  });
+  const blockedAccess=documentLane.waitForRequest(request=>new URL(request.url()).search==='?app=intmed');
+  await documentLane.goto('https://document-lane.test/intmed/');
+  await blockedAccess;
+  await documentLane.getByRole('link',{name:'Open alternate sign-in route'}).click();
+  unblockOriginal();
+  await documentLane.locator('#appRoot').waitFor({state:'visible'});
+  assert.equal(documentLaneCalls,1);assert.equal(blockedSessionRequests,1);
+  assert.equal(await documentLane.locator('#intmed-document-entry').count(),0);
+  await documentLane.close();
   console.log('PASS shared gate browser: pending/unavailable/checking, complete English labels, local language toggle/persistence without API calls, hidden private UI and unchanged anonymous account redirect.');
  }finally{await browser.close();}
 }

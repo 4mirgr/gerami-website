@@ -2,6 +2,8 @@
 import {accountAPI,getSession,getIntmedEntry,changed,accountFetchJSON} from './account-client.mjs';
 
 const NEXT='/intmed/',REAUTH_KEY='intmed_shared_reauth';
+const DOCUMENT_ENTRY=NEXT+'?connection=document';
+const documentEntry=()=>location.pathname+location.search===DOCUMENT_ENTRY;
 const SCRIPT_NAMES=['config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-workshop.js','js/intmed-app.js','js/intmed-pwa.js'];
 const messages={
  sign_in_required:['برای ورود از حساب مشترک سایت استفاده کنید.','Sign in with your shared website account.'],
@@ -19,6 +21,7 @@ const messages={
  session_unverifiable:['نشست آموزشی قابل بررسی نیست؛ از صفحه حساب دوباره وارد شوید.','Your study session could not be verified. Sign in again from the account page.'],
  checking_access:['در حال بررسی دسترسی آموزشی…','Checking educational access…'],
  loading_app:['در حال بارگیری پنل آموزشی…','Loading your learning panel…'],
+ document_connection:['ورود از مسیر جایگزین','Open alternate sign-in route'],
  starting_app:['در حال آماده‌سازی پنل شما…','Preparing your learning panel…'],
  checking:['در حال بررسی حساب سایت و مجوز آموزشی…','Checking your website account and educational access…'],
  heading:['به IntMed خوش آمدید','Welcome to IntMed'],account:['حساب کاربری سایت','Website account'],projects:['پروژه های آموزشی','Educational projects'],retry:['تلاش مجدد','Try again'],
@@ -30,7 +33,7 @@ function language(){try{const saved=localStorage.getItem('ahg-lang');if(saved===
 function entryTheme(){let saved;try{saved=localStorage.getItem('bp_theme');}catch{}const theme=['light','dark','night-shift'].includes(saved)?saved:globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme==='dark'?'dark':'light';}
 export const intmedSharedText=(key,locale=language())=>(messages[key]||messages.request_failed)[locale==='en'?1:0];
 const error=(code,status=0)=>Object.assign(new Error(intmedSharedText(code)),{code,status});
-const accountURL=(mode='login',reauth=false)=>'/pages/account.html?'+new URLSearchParams({next:NEXT,...(mode!=='login'?{mode}:{}),...(reauth?{reauth:'1'}:{})});
+const accountURL=(mode='login',reauth=false)=>'/pages/account.html?'+new URLSearchParams({next:documentEntry()?DOCUMENT_ENTRY:NEXT,...(mode!=='login'?{mode}:{}),...(reauth?{reauth:'1'}:{})});
 function hidePrivateUI(){const app=document.getElementById('appRoot');if(app)app.style.display='none';const gate=document.getElementById('loginGate');if(gate)gate.style.display='none';}
 function status(message,{retry,accountHref=accountURL()}={}){
  let region=document.getElementById('intmed-shared-status');
@@ -56,7 +59,11 @@ function status(message,{retry,accountHref=accountURL()}={}){
  if(waiting){const progress=document.createElement('div');progress.className='shared-entry-progress';progress.setAttribute('role','progressbar');progress.setAttribute('aria-label',intmedSharedText('loading'));card.append(progress);}
  if(retry){const button=document.createElement('button');button.className='shared-entry-retry';button.type='button';button.textContent=intmedSharedText('retry');button.onclick=retry;card.append(button);}
  const links=document.createElement('nav');links.className='shared-entry-links';links.setAttribute('aria-label',intmedSharedText('projects'));
- const account=document.createElement('a');account.href=accountHref;account.textContent=intmedSharedText('account');const projects=document.createElement('a');projects.href='/projects';projects.textContent=intmedSharedText('projects');links.append(account,projects);card.append(links);
+ const account=document.createElement('a');account.href=accountHref;account.textContent=intmedSharedText('account');const projects=document.createElement('a');projects.href='/projects';projects.textContent=intmedSharedText('projects');links.append(account,projects);
+ if(!documentEntry()&&(message==='checking_access'||['network_timeout','account_unavailable','network_busy','network_challenge'].includes(message))){
+  const alternate=document.createElement('a');alternate.href=DOCUMENT_ENTRY;alternate.className='shared-entry-alternate';alternate.textContent=intmedSharedText('document_connection');links.append(alternate);
+ }
+ card.append(links);
  region.append(card);
 }
 function clearUiAge(){try{['bp_authed','bp_user_id','intmed_session_started','intmed_last_activity'].forEach(key=>{sessionStorage.removeItem(key);localStorage.removeItem(key);});}catch{}}
@@ -96,6 +103,15 @@ function repairLegacyOrigin(){
  clearLegacyCredentials();clearUiAge();location.replace('https://drgerami-md.ir/intmed/#');return true;
 }
 let started=false,booting=false;
+function verifiedDocumentEntry(){
+ if(!documentEntry())return undefined;
+ const marker=document.getElementById('intmed-document-entry');
+ if(!marker)return undefined;
+ let entry;try{entry=JSON.parse(marker.textContent);}catch{throw error('invalid_response',502);}
+ marker.remove();
+ if(entry?.error)throw error(entry.error,entry.status);
+ return entry?.authenticated===true?entry:null;
+}
 export async function bootstrapIntmed(){
  if(started||booting||repairLegacyOrigin())return;
  booting=true;let scriptsStarted=false,preloads=[];
@@ -104,7 +120,8 @@ export async function bootstrapIntmed(){
  if(fragment.has('access_token')||fragment.has('refresh_token')){history.replaceState(null,'',location.pathname+location.search);booting=false;location.replace(accountURL('recover'));return;}
  status('checking_access');
  try{
-  const verified=await getIntmedEntry();
+  const fromDocument=verifiedDocumentEntry();
+  const verified=fromDocument===undefined?await getIntmedEntry():fromDocument;
   const account=verified?.account;
   if(!account?.id){location.replace(accountURL());return;}
   if(needsReauth(account)){location.replace(accountURL('login',true));return;}
@@ -168,7 +185,7 @@ export async function bootstrapIntmed(){
  }catch(err){
   hidePrivateUI();
   if(err.status===401){location.replace(accountURL());return;}
-  status(err.code||err.message||'boot_failed',{retry:err.status===403?null:scriptsStarted?()=>location.reload():bootstrapIntmed});
+  status(err.code||err.message||'boot_failed',{retry:err.status===403?null:scriptsStarted||documentEntry()?()=>location.reload():bootstrapIntmed});
  }finally{preloads.forEach(link=>link.remove());booting=false;}
 }
 if(typeof document!=='undefined'&&/^\/intmed(?:\/|$)/.test(location.pathname))void bootstrapIntmed();

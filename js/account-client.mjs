@@ -88,12 +88,12 @@ export function getSession(){
 export async function getIntmedEntry(){
  const path='session?app=intmed';
  let value;
- try{value=await accountAPI(path);}catch(error){if(error.status!==401)throw error;}
+ try{value=await transport(path);}catch(error){if(error.status!==401)throw error;}
  if(!value||value.canRefresh){
   let refreshed;
   try{refreshed=await accountAPI('refresh',{});}catch(error){if(error.status===400||error.status===401)return null;throw error;}
   if(refreshed.authenticated!==true||!refreshed.account?.id)return null;
-  try{value=await accountAPI(path);}catch(error){if(error.status===401)return null;throw error;}
+  try{value=await transport(path);}catch(error){if(error.status===401)return null;throw error;}
   if(value.account?.id!==refreshed.account.id)throw transportError('account_changed',409);
  }
  return value.authenticated===true?value:null;
