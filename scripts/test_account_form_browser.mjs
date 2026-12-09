@@ -42,5 +42,24 @@ try{
  await form.locator('[name=province]').fill('Tehran');await form.locator('[name=idNumber]').fill('۱۲۳۴');await form.locator('[name=phone]').fill('۰۹۱۲۳۴۵۶۷۸۹');assert.equal(await form.locator('[name=idNumber]').inputValue(),'1234');assert.equal(await form.locator('[name=phone]').inputValue(),'09123456789');
  await form.locator('button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#account-status').dataset.kind==='success');assert.equal(submissions.length,1);assert.equal(submissions[0].degree,'سایر');assert.equal(submissions[0].province,'Tehran');assert.equal(submissions[0].phone,'09123456789');assert.equal(submissions[0].next,undefined,'Generic signup retains its destination semantics');
  assert.equal(await form.locator('[name=password]').inputValue(),'');assert.equal(await form.locator('[name=passwordConfirm]').inputValue(),'');assert.deepEqual(errors,[]);
+ const alternate='/intmed/?connection=document';
+ let nativeSubmission;
+ await page.route('**/pages/account.html?next=*',route=>{
+  const request=route.request();
+  if(request.method()!=='POST')return route.continue();
+  nativeSubmission={destination:new URL(request.url()).searchParams.get('next'),body:new URLSearchParams(request.postData())};
+  return route.fulfill({status:303,headers:{Location:alternate}});
+ });
+ await page.route('**/intmed/?connection=document',route=>route.fulfill({contentType:'text/html',body:'<h1>Alternate IntMed entry</h1>'}));
+ await page.goto(origin+'/pages/account.html?next='+encodeURIComponent(alternate));
+ await page.locator('#account-return').waitFor({state:'visible'});
+ const login=page.locator('[data-account-form=login]');
+ await login.locator('[name=identity]').fill('synthetic');
+ await login.locator('[name=password]').fill('synthetic-password');
+ await login.locator('button[type=submit]').click();
+ await page.waitForURL(origin+alternate);
+ assert.equal(nativeSubmission.destination,alternate);
+ assert.equal(nativeSubmission.body.get('identity'),'synthetic');
+ assert.equal(nativeSubmission.body.get('password'),'synthetic-password');
  console.log('PASS solid account forms: opaque day/night cards without blur, rich FA/EN signup for generic/IntMed/Echo, aligned side-by-side900/1440px fields and complete320/390px controls, password confirmation and optional normalized profile details.');
 }finally{await browser.close();}

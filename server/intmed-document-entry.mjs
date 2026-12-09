@@ -27,7 +27,7 @@ export async function intmedDocumentEntry(request,next){
  const html=await page.text();
  if(!html.includes('</head>')||html.includes('id="intmed-document-entry"'))return new Response('IntMed entry unavailable',{status:503,headers:{'Cache-Control':'no-store'}});
  const headers=new Headers(page.headers);
- for(const name of ['Content-Length','Content-Encoding','ETag','Last-Modified'])headers.delete(name);
+ for(const name of ['Content-Length','Content-Encoding','ETag','Last-Modified','Access-Control-Allow-Origin','Access-Control-Allow-Credentials'])headers.delete(name);
  headers.set('Cache-Control','private, no-store');
  headers.set('CDN-Cache-Control','no-store');
  headers.append('Vary','Cookie');

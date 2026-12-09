@@ -52,13 +52,14 @@ try{
  const documentPath='/intmed/?connection=document';
  const documentEntry=(headers={},method='GET',path=documentPath)=>gate({
   request:new Request(origin+path,{method,headers}),env:{},
-  next:()=>new Response('<!doctype html><html><head><title>IntMed</title></head><body>shell</body></html>',{headers:{'Content-Type':'text/html','ETag':'test-etag'}})
+  next:()=>new Response('<!doctype html><html><head><title>IntMed</title></head><body>shell</body></html>',{headers:{'Content-Type':'text/html','ETag':'test-etag','Access-Control-Allow-Origin':'*'}})
  });
  const privateDocument=await documentEntry({Cookie:cookie});
  assert.equal(privateDocument.status,200);
  assert.equal(privateDocument.headers.get('Cache-Control'),'private, no-store');
  assert.match(privateDocument.headers.get('Vary'),/Cookie/);
  assert.equal(privateDocument.headers.has('ETag'),false);
+ assert.equal(privateDocument.headers.has('Access-Control-Allow-Origin'),false);
  const privateHtml=await privateDocument.text();
  assert.match(privateHtml,/id="intmed-document-entry">\{"authenticated":true/);
  assert(!privateHtml.includes(session.access_token)&&!privateHtml.includes(session.refresh_token));

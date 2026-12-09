@@ -155,6 +155,7 @@ async function action(task){
  try{await task();}catch(error){message(error);}finally{busy=false;buttons.forEach(el=>el.disabled=false);googleButton.disabled=!googleEnabled;recoveryButton.disabled=!recoveryHash;}
 }
 for(const form of document.querySelectorAll('form[data-account-form]'))form.addEventListener('submit',event=>{
+ if(intmedDestination==='/intmed/?connection=document'&&form.dataset.accountForm==='login')return;
  event.preventDefault();action(async()=>{
   const data=Object.fromEntries(new FormData(form)),result=await accountAPI(form.dataset.accountForm,form.dataset.accountForm==='signup'&&educationDestination?{...data,next:educationDestination}:data);
   form.querySelectorAll('input[type=password]').forEach(el=>el.value='');
