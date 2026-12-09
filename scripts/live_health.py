@@ -12,6 +12,7 @@ CHECKS = {
     '/llms.txt': b'/projects#ventilator',
     '/pages/account': b'id="account-forms"',
     '/api/cms/status': b'"configured":true',
+    '/respiratory/': b'data-app-entry href="/respiratory/ventilator/"',
     '/intmed/': b'<title>IntMed</title>',
     '/respiratory/spirometry/': b'rel="canonical" href="https://drgerami-md.ir/respiratory/spirometry/"',
     '/respiratory/spirometry/app.mjs': b"from './locale.mjs'",

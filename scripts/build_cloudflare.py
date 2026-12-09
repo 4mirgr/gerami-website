@@ -257,6 +257,7 @@ def assemble(sources, output):
         for name, files in STATIC_APPS.items():
             spec = pins[name]
             copy_reviewed_app((sources[name] / spec['public_directory']).resolve(), stage / spec['mount'], files)
+        shutil.copy2(ROOT / 'deploy/respiratory.html', stage / 'respiratory/index.html')
         from aus_frontend_adapter import prepare_and_build
         prepare_and_build(sources['aus'], stage / 'aus')
         if git(sources['aus'], 'status', '--porcelain', '--untracked-files=all'):
