@@ -7,7 +7,7 @@
   },
   "aus": {
     "repository": "https://github.com/4mirgr/immi-arash-amir.git",
-    "commit": "2d30ddababd74ac5641dd0efcee292415e10ae02",
+    "commit": "bb3e4e1c04a1c0f2f2439a36c6056017bb4958da",
     "public_directory": "dist",
     "mount": "aus"
   },

@@ -1,3 +1,7 @@
+## AUS storage and quick schedules · December 12 UTC
+
+Pin AUS to `bb3e4e1c04a1c0f2f2439a36c6056017bb4958da`. The D1 daily read cap affects public listings and live Gmail operations. Panel drafts use the existing private Supabase workspace. The independent AUS Worker handles the finite pause and resumes checks after UTC midnight. Review both clocks before scheduling. Only read requests automatically recover. No other mounts or grants changed.
+
 ## AUS mail library · 2026-12-12
 
 Pin only AUS to `2d30ddababd74ac5641dd0efcee292415e10ae02`. Both owners have desktop and mobile navigation for panel drafts, change time, cancel and stop to edit. The existing /aus/api/ proxy forwards owner-scoped requests to the independent AUS Worker. The panel stores drafts and approvals separately from Gmail folders. The new shared React components and styles are within the reviewed src tree and add no imports from backend or private directories. Verify unauthenticated rejection and static asset hashes after release. No live mail test.
