@@ -164,7 +164,7 @@ try{
 
 // The account transport must terminate when a mobile connection stalls after
 // headers, and older PWA browsers must not require AbortSignal.timeout.
-const {accountFetchJSON,accountAPI,getIntmedEntry}=await import('../js/account-client.mjs');
+const {accountFetchJSON,accountAPI,getIntmedEntry,refreshAccount}=await import('../js/account-client.mjs');
 const nativeAbortSignal=globalThis.AbortSignal,nativeAbortController=globalThis.AbortController,nativeNavigator=Object.getOwnPropertyDescriptor(globalThis,'navigator');
 let transportCalls=[];
 try{
@@ -189,6 +189,21 @@ try{
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request:(_name,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true}))}}});
  globalThis.fetch=async()=>Response.json({authenticated:true,account:{id:'safe-read'},profile:{id:'safe-read',approved:true,rejected:false}});
  assert.equal((await getIntmedEntry()).account.id,'safe-read','The first-party entry read must continue while a different tab holds the cookie-rotation lock');
+ const heldLocks=globalThis.navigator;
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{}});
+ let rotations=0;
+ globalThis.fetch=async(path,options)=>{
+  assert.equal(path,'/api/account/refresh');assert.equal(options.method,'POST');rotations++;
+  return Response.json({error:'account_rejected'},{status:400});
+ };
+ const invalid=await Promise.allSettled([refreshAccount(),refreshAccount(),refreshAccount()]);
+ assert.equal(rotations,1,'Parallel expired reads share one cookie refresh');
+ assert(invalid.every(r=>r.status==='rejected'&&r.reason.status===401&&r.reason.code==='sign_in_required'));
+ globalThis.fetch=async()=>Response.json({authenticated:true,account:{id:'next-session'}});
+ assert.equal((await refreshAccount()).account.id,'next-session','A failed rotation must not poison a later login');
+ globalThis.fetch=async()=>Response.json({error:'account_unavailable'},{status:503});
+ await assert.rejects(refreshAccount,error=>error.status===503,'Temporary failure must not be interpreted as logout');
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:heldLocks});
  const nativeSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...rest)=>nativeSetTimeout(fn,ms===12000?10:ms,...rest);
  try{await assert.rejects(()=>accountAPI('session'),error=>error.code==='network_busy'&&error.status===503,'A suspended tab cannot hold the cross-tab session lock forever');}finally{globalThis.setTimeout=nativeSetTimeout;}
  // A lock implementation that ignores abort must also be bounded, and it

@@ -19,6 +19,7 @@ const legacyPaths=[
  '/intmed/js/intmed-support.js?v=00ff7ed16170eee9',
  '/intmed/js/intmed-pwa.js?v=824f130f71f1e9ce',
  '/js/intmed-shared-session.mjs',
+ '/js/account-client.mjs',
 ];
 const legacy=new Map(legacyPaths.map(url=>[url,'globalThis.__intmedLegacyExecuted=(globalThis.__intmedLegacyExecuted||[]).concat('+JSON.stringify(url)+');']));
 const ID='00000000-0000-4000-8000-000000000001';
