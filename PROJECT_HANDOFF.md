@@ -1,3 +1,7 @@
+## AUS mail library · 2026-12-12
+
+Pin only AUS to `2d30ddababd74ac5641dd0efcee292415e10ae02`. Both owners have desktop and mobile navigation for panel drafts, change time, cancel and stop to edit. The existing /aus/api/ proxy forwards owner-scoped requests to the independent AUS Worker. The panel stores drafts and approvals separately from Gmail folders. The new shared React components and styles are within the reviewed src tree and add no imports from backend or private directories. Verify unauthenticated rejection and static asset hashes after release. No live mail test.
+
 ## IntMed access recovery · 2026-12-12
 
 IntMed uses the shared website account and live educational approval. The
