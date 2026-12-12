@@ -65,6 +65,7 @@ if(process.argv.includes('--browser')){
   // The fallback must load over normal page navigation even if session fetches
   // never reach the application. The embedded identity represents server approval.
   const documentLane=await browser.newPage();let blockedSessionRequests=0,documentLaneCalls=0,unblockOriginal;
+  await documentLane.clock.install();
   const blockedOriginal=new Promise(resolve=>unblockOriginal=resolve);
   await documentLane.route('https://document-lane.test/**',async route=>{
    const url=new URL(route.request().url());
@@ -87,10 +88,20 @@ if(process.argv.includes('--browser')){
   await documentLane.goto('https://document-lane.test/intmed/');
   await blockedAccess;
   await documentLane.getByRole('link',{name:'Open alternate sign-in route'}).click();
-  unblockOriginal();
   await documentLane.locator('#appRoot').waitFor({state:'visible'});
   assert.equal(documentLaneCalls,1);assert.equal(blockedSessionRequests,1);
   assert.equal(await documentLane.locator('#intmed-document-entry').count(),0);
+  // A fresh launch with no click recovers after the two bounded GETs.
+  const firstBlocked=documentLane.waitForRequest(request=>new URL(request.url()).search==='?app=intmed');
+  await documentLane.goto('https://document-lane.test/intmed/');
+  await firstBlocked;
+  const secondBlocked=documentLane.waitForRequest(request=>new URL(request.url()).search==='?app=intmed');
+  await documentLane.clock.fastForward(5001);await secondBlocked;
+  await documentLane.clock.fastForward(5001);
+  await documentLane.waitForURL('https://document-lane.test/intmed/?connection=document');
+  await documentLane.locator('#appRoot').waitFor({state:'visible'});
+  assert.equal(documentLaneCalls,2);assert.equal(blockedSessionRequests,3);
+  unblockOriginal();
   await documentLane.close();
   console.log('PASS shared gate browser: pending/unavailable/checking, complete English labels, local language toggle/persistence without API calls, hidden private UI and unchanged anonymous account redirect.');
  }finally{await browser.close();}

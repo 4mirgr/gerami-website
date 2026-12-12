@@ -1,5 +1,5 @@
 // Hosted IntMed consumes only safe identity metadata. JWTs stay in HttpOnly cookies.
-import {accountAPI,getSession,getIntmedEntry,changed,accountFetchJSON} from './account-client.mjs';
+import {accountAPI,getSession,getIntmedEntry,refreshAccount,changed,accountFetchJSON} from './account-client.mjs?v=4e1598b448169dfa';
 
 const NEXT='/intmed/',REAUTH_KEY='intmed_shared_reauth';
 const DOCUMENT_ENTRY=NEXT+'?connection=document';
@@ -76,7 +76,7 @@ async function bridgeFetch(path,options={},owner,refreshed=false){
  if(options.body!==undefined)headers['Content-Type']='application/json';
  const {response,data:body}=await accountFetchJSON('/api/intmed'+path,{method,headers,credentials:'same-origin',cache:'no-store',redirect:'error',...(options.body===undefined?{}:{body:options.body})},40000);
  if(response.status===401&&!refreshed){
-  const refreshedAccount=await accountAPI('refresh',{});
+  const refreshedAccount=await refreshAccount();
   if(refreshedAccount?.account?.id!==owner)throw error('account_changed',409);
   return bridgeFetch(path,options,owner,true);
  }
@@ -131,6 +131,7 @@ export async function bootstrapIntmed(){
   const owner=account.id;
   const clear=()=>{loggedOut=true;hidePrivateUI();globalThis.INTMED_SHARED_AUTH.session=null;clearUiAge();};
   const failSession=err=>{
+   if(loggedOut)return err;
    if(err.status===401||err.status===409||err.code==='intmed_access_pending'){
     clear();if(err.status===409)location.replace(NEXT);else if(err.status===401)location.replace(accountURL());else status(err.code||err.message);
    }
@@ -141,10 +142,14 @@ export async function bootstrapIntmed(){
    request:async(path,options={})=>{
     if(loggedOut)throw error('sign_in_required',401);
     if(path==='/auth/v1/health')return accountAPI('providers');
-    try{return await bridgeFetch(path,options,owner);}catch(err){throw failSession(err);}
+    try{
+     const body=await bridgeFetch(path,options,owner);
+     if(loggedOut)throw error('sign_in_required',401);
+     return body;
+    }catch(err){throw failSession(err);}
    },
    refresh:async()=>{
-    try{const result=await accountAPI('refresh',{});if(result.account?.id!==owner)throw error('account_changed',409);return shared.session;}catch(err){throw failSession(err);}
+    try{const result=await refreshAccount();if(result.account?.id!==owner)throw error('account_changed',409);return shared.session;}catch(err){throw failSession(err);}
    },
    signOut:async()=>{
     const current=await getSession();if(current?.id!==owner)throw failSession(error('account_changed',409));
@@ -172,6 +177,7 @@ export async function bootstrapIntmed(){
   // Verify once more before revealing the application, even if the native
   // login script's concurrent profile retry encountered a temporary failure.
   const resumed=await globalThis.IntMedBackend.resumeSignIn();
+  if(loggedOut)return;
   if(resumed.session?.user?.id!==owner)throw error('account_changed',409);
   try{sessionStorage.setItem('bp_authed','1');sessionStorage.setItem('bp_user_id',owner);if(!sessionStorage.getItem('intmed_session_started'))sessionStorage.setItem('intmed_session_started',String(Date.now()));sessionStorage.setItem('intmed_last_activity',String(Date.now()));}catch{}
   const app=document.getElementById('appRoot');if(app)app.style.display='';
@@ -184,6 +190,9 @@ export async function bootstrapIntmed(){
   addEventListener('focus',checkOwner);document.addEventListener('visibilitychange',checkOwner);
  }catch(err){
   hidePrivateUI();
+  if(err.entryReadFailed&&!documentEntry()&&!scriptsStarted){
+   location.replace(DOCUMENT_ENTRY);return;
+  }
   if(err.status===401){location.replace(accountURL());return;}
   status(err.code||err.message||'boot_failed',{retry:err.status===403?null:scriptsStarted||documentEntry()?()=>location.reload():bootstrapIntmed});
  }finally{preloads.forEach(link=>link.remove());booting=false;}

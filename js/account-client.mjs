@@ -50,7 +50,7 @@ async function transport(path,body){
   method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
   headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},
   ...(body===undefined?{}:{body:JSON.stringify(body)})
- },timeoutMs,{retryTimeout:educationEntry});
+ },educationEntry?5000:timeoutMs,{retryTimeout:educationEntry});
  if(!response.ok){const error=new Error(data?.error||'account_unavailable');error.status=response.status;throw error;}
  return data;
 }
@@ -73,13 +73,25 @@ export function accountAPI(path,body){
  if(path==='providers'&&body===undefined)return transport(path);
  const result=queue.then(()=>withSessionLock(()=>transport(path,body)));queue=result.catch(()=>{});return result;
 }
+// The foreground check, profile and study requests can all encounter the
+// same expired cookie. Share one rotation and keep the cross-tab lock.
+let rotating;
+export function refreshAccount(){
+ if(!rotating){
+  rotating=accountAPI('refresh',{}).catch(error=>{
+   if(error.status===400||error.status===401)throw transportError('sign_in_required',401);
+   throw error;
+  }).finally(()=>{rotating=undefined;});
+ }
+ return rotating;
+}
 export function getSession(){
  if(pending)return pending;
  pending=(async()=>{
   let value;
   try{value=await accountAPI('session');}catch(error){if(error.status!==401)throw error;}
   if(!value||value.canRefresh){
-   try{value=await accountAPI('refresh',{});}catch(error){if(error.status===400||error.status===401)return null;throw error;}
+   try{value=await refreshAccount();}catch(error){if(error.status===401)return null;throw error;}
   }
   return value.authenticated===true?value.account:null;
  })().finally(()=>{pending=undefined;});
@@ -88,10 +100,15 @@ export function getSession(){
 export async function getIntmedEntry(){
  const path='session?app=intmed';
  let value;
- try{value=await transport(path);}catch(error){if(error.status!==401)throw error;}
+ try{value=await transport(path);}catch(error){
+  // Only an interrupted initial GET can trigger a document handoff. Never
+  // repeat a refresh POST on timeout or redirect an explicit access denial.
+  if(['network_timeout','account_unavailable'].includes(error.code))error.entryReadFailed=true;
+  if(error.status!==401)throw error;
+ }
  if(!value||value.canRefresh){
   let refreshed;
-  try{refreshed=await accountAPI('refresh',{});}catch(error){if(error.status===400||error.status===401)return null;throw error;}
+  try{refreshed=await refreshAccount();}catch(error){if(error.status===401)return null;throw error;}
   if(refreshed.authenticated!==true||!refreshed.account?.id)return null;
   try{value=await transport(path);}catch(error){if(error.status===401)return null;throw error;}
   if(value.account?.id!==refreshed.account.id)throw transportError('account_changed',409);

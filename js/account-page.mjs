@@ -69,6 +69,7 @@ function confirmSignupPassword(){signupConfirmation.setCustomValidity(signupConf
 signupPassword.addEventListener('input',confirmSignupPassword);signupConfirmation.addEventListener('input',confirmSignupPassword);
 new MutationObserver(confirmSignupPassword).observe(root,{attributes:true,attributeFilter:['lang']});
 const errors={
+ login_rejected:['نام کاربری یا ایمیل و رمز حساب سایت را بررسی کنید. اگر رمز را به یاد ندارید، بازیابی رمز عبور را انتخاب کنید.','Check your website username or email and password. If you forgot your password, choose Reset password.'],
  network_timeout:['زمان پاسخ شبکه تمام شد. دوباره تلاش کنید.','The network response timed out. Please try again.'],
  network_busy:['بررسی دیگری برای حساب در جریان است. دوباره تلاش کنید.','Another account check is still running. Please try again.'],
  network_challenge:['درخواست ورود در مسیر شبکه کامل نشد. از نشانی drgerami-md.ir دوباره تلاش کنید.','The network did not complete sign-in. Retry from drgerami-md.ir.'],
@@ -138,7 +139,13 @@ async function action(task){
 for(const form of document.querySelectorAll('form[data-account-form]'))form.addEventListener('submit',event=>{
  if(intmedDestination==='/intmed/?connection=document'&&form.dataset.accountForm==='login')return;
  event.preventDefault();action(async()=>{
-  const data=Object.fromEntries(new FormData(form)),result=await accountAPI(form.dataset.accountForm,form.dataset.accountForm==='signup'&&educationDestination?{...data,next:educationDestination}:data);
+  const data=Object.fromEntries(new FormData(form)),kind=form.dataset.accountForm;
+  let result;
+  try{result=await accountAPI(kind,kind==='signup'&&educationDestination?{...data,next:educationDestination}:data);}
+  catch(error){
+   if(kind==='login'&&error.message==='account_rejected')throw new Error('login_rejected');
+   throw error;
+  }
   form.querySelectorAll('input[type=password]').forEach(el=>el.value='');
   if(result.authenticated){account=result.account;changed(account);setStatus();render();
    const destination=signedInDestination();if(destination)location.assign(destination);

@@ -1,3 +1,22 @@
+## IntMed access recovery · 2026-12-12
+
+IntMed uses the shared website account and live educational approval. The
+Taleghani panel is an independent Worker with separate credentials. A successful
+Taleghani session does not authenticate IntMed. Direct entry is /intmed/.
+
+Two unanswered five-second entry GETs now lead to one same-origin navigation to
+/intmed/?connection=document. Only the initial read can initiate this handoff.
+The document route keeps its server verification and never automatically loops.
+Concurrent refreshes share one promise in the client module. Rejected refresh
+credentials return to login, while temporary outages remain retryable. The
+IntMed loader pins its account client import so existing PWA caches cannot serve
+an incompatible module on the first launch after this upgrade.
+
+Local browser fixtures covered stalled entry, existing approval checks, login,
+recovery, invalid refresh and stale PWA caches. Verify the pinned builds in
+Website verification before release. Carrier acceptance still requires the
+affected device. No account data, roles or other project sessions were changed.
+
 ## Resident ventilator settings exercises · 2026-12-09
 
 Open the shared Ventilator project at `/respiratory/ventilator/`, then select the lesson and self-assessment. The resident cases use the simulator controls to evaluate a learner's settings and provide case-specific feedback in Persian and English. The case definitions and references belong to the pinned Ventilator source. The Pages build copies `resident-cases.js` into the project mount. Production build metadata at `/build-info.json` records the deployed Ventilator source commit.
