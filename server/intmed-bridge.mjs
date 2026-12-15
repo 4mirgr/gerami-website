@@ -14,6 +14,7 @@ const PRIVATE={'Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Ty
 const json=(value,status=200,subject)=>Response.json(value,{status,headers:{...PRIVATE,...(subject?{'X-Gerami-Subject':subject}:{})}});
 const invalid=(status,code)=>{throw new AccountError(status,code);};
 function route(path,method){
+ if(path==='startup')return method==='GET'?'startup':null;
  if(path==='session')return method==='GET'?'session':null;
  if(path==='auth/v1/user')return method==='GET'?'user':method==='PUT'?'email':null;
  const table=/^rest\/v1\/([a-z][a-z0-9_]*)$/.exec(path);
@@ -50,10 +51,36 @@ export async function readIntmedEntry(request){
  const profile=await readApprovedIntmedProfile(cookieValue(request,COOKIE_ACCESS),account.id);
  return {authenticated:true,account,canRefresh:false,profile:{id:profile.id,approved:true,rejected:false,role:profile.role}};
 }
-function safePayload(value,token){
- const text=JSON.stringify(value);
+function checkCredentials(text,token){
  if(text.includes(token)||/"(?:access_token|refresh_token|id_token)"\s*:/.test(text))invalid(502,'unsafe_upstream_response');
- return value;
+}
+// Startup reads exactly the same three RLS-scoped collections as loadLegacyState.
+// One verified request avoids re-running the account and approval checks per table.
+async function startupResponse(request,token,owner){
+ const paths=['profiles?select=*','study_state?select=user_id,state,updated_at','tickets?select=id,user_id,payload,updated_at'];
+ const rows=await Promise.all(paths.map(async path=>{
+  const response=await provider('/rest/v1/'+path,token,{headers:{Accept:'application/json'}});
+  if(!response.ok)invalid([401,403,429].includes(response.status)?response.status:503,'startup_unavailable');
+  const raw=await boundedText(response.body,16*1024*1024);
+  let value;
+  try{value=JSON.parse(raw);}catch{invalid(502,'invalid_upstream_response');}
+  if(!Array.isArray(value))invalid(502,'invalid_upstream_response');
+  return value;
+ }));
+ const own=rows[0].find(row=>row.id===owner);
+ if(!own||own.approved!==true||own.rejected===true)invalid(403,'intmed_access_pending');
+ if(!rows[1].some(row=>row.user_id===owner&&row.state&&typeof row.state==='object'&&!Array.isArray(row.state)))invalid(503,'startup_unavailable');
+ const text=JSON.stringify(rows);
+ checkCredentials(text,token);
+ const headers={...PRIVATE,'Content-Type':'application/json','X-Gerami-Subject':owner,'Vary':'Cookie, Accept-Encoding'};
+ // Some mobile routes receive uncompressed private JSON. Keep it private and
+ // negotiate gzip using the actual browser capabilities at the Cloudflare edge.
+ const accepts=request.cf?.clientAcceptEncoding??request.headers.get('Accept-Encoding')??'';
+ if(text.length>16384&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(accepts)&&typeof CompressionStream==='function'){
+  const body=new Response(text).body.pipeThrough(new CompressionStream('gzip'));
+  return new Response(body,{headers:{...headers,'Content-Encoding':'gzip'},encodeBody:'manual'});
+ }
+ return new Response(text,{headers});
 }
 export async function handleIntmedBridge(request){
  try{
@@ -67,6 +94,7 @@ export async function handleIntmedBridge(request){
   if(expected&&expected!==account.id)invalid(409,'account_changed');
   if(kind!=='session'&&!expected)invalid(409,'account_context_required');
   const token=cookieValue(request,COOKIE_ACCESS),p=await readApprovedIntmedProfile(token,account.id);
+  if(kind==='startup')return await startupResponse(request,token,account.id);
   if(path==='functions/v1/intmed-invite'&&p.role!=='admin')invalid(403,'invite_denied');
   if(kind==='session')return json({authenticated:true,account:{id:account.id,email:account.email,name:account.name,username:account.username},profile:{id:p.id,approved:true,rejected:false,role:p.role}},200,account.id);
   if(kind==='user')return json({id:account.id,email:account.email},200,account.id);
@@ -94,7 +122,7 @@ export async function handleIntmedBridge(request){
   if(response.status===204)return new Response(null,{status:204,headers:{...PRIVATE,'X-Gerami-Subject':account.id}});
   const raw=await boundedText(response.body,16*1024*1024);let value;
   try{value=raw?JSON.parse(raw):null;}catch{invalid(502,'invalid_upstream_response');}
-  safePayload(value,token);
+  checkCredentials(JSON.stringify(value),token);
   return json(value,response.status,account.id);
  }catch(error){return json({error:error instanceof AccountError?error.message:'account_unavailable'},error instanceof AccountError?error.status:503);}
 }

@@ -176,6 +176,15 @@ try{
  let bodyController;
  globalThis.fetch=async()=>new Response(new ReadableStream({start(controller){bodyController=controller;controller.enqueue(new TextEncoder().encode('{"authenticated":'));}}),{headers:{'Content-Type':'application/json'}});
  await assert.rejects(()=>accountFetchJSON('/api/account/session',{},15),error=>error.code==='network_timeout'&&error.status===503,'Deadline covers the response body rather than headers only');bodyController.close();
+ await assert.rejects(()=>accountFetchJSON('/api/intmed/startup',{},15),error=>error.code==='network_timeout');bodyController.close();
+ const parts=new TextEncoder().encode('["درس"]');
+ globalThis.fetch=async()=>new Response(new ReadableStream({async start(c){
+  for(const part of [parts.slice(0,3),parts.slice(3,6),parts.slice(6)]){
+   await new Promise(resolve=>setTimeout(resolve,70));c.enqueue(part);
+  }
+  c.close();
+ }}));
+ assert.deepEqual((await accountFetchJSON('/api/intmed/startup',{},160)).data,['درس'],'A slow but progressing body survives the idle limit including a split Persian character');
  transportCalls=[];
  globalThis.fetch=async(path,options)=>{transportCalls.push({path,options});return transportCalls.length===1?Response.json({error:'account_unavailable'},{status:503}):Response.json({authenticated:true});};
  assert.equal((await accountFetchJSON('/api/account/session')).data.authenticated,true);assert.equal(transportCalls.length,2,'A transient read is retried once');

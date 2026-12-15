@@ -37,6 +37,9 @@ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH
 const ID='00000000-0000-4000-8000-000000000001';let signedIn=true,approved=true,logoutFails=false,holdStartup=true,resumeStartup;
 const account={id:ID,email:'student@example.test',name:'Student',username:'student',role:'user',sessionStartedAt:'2026-11-28T00:00:00Z'};
 const profile={id:ID,username:'student',email:account.email,full_name:'Student',role:'user',approved:true,rejected:false};
+let finishRead,readMode='slow';
+const slowRead=new Promise(resolve=>finishRead=resolve);
+const study=[{user_id:ID,state:{itemState:{},loginLog:[]}}];
 const calls=[];const context=await browser.newContext({viewport:{width:1280,height:900}});
 await context.addInitScript(()=>{localStorage.setItem('bp_theme','dark');sessionStorage.setItem('intmed_supabase_session',JSON.stringify({access_token:'forged-old-token',user:{id:'forged-owner'}}));localStorage.setItem('intmed_supabase_session','forged-old-token');});
 await context.route('**/api/account/**',async route=>{
@@ -53,7 +56,14 @@ await context.route('**/api/intmed/**',async route=>{
  if(!approved){await route.fulfill({status:403,json:{error:'intmed_access_pending'}});return;}
  let json=[];
  assert.notEqual(name,'session','IntMed startup must use the single account/access endpoint');
- if(name==='rest/v1/profiles')json=request.headers().accept==='application/vnd.pgrst.object+json'?profile:[profile];
+ if(name==='startup'){
+  if(readMode==='slow')await slowRead;
+  if(readMode==='cut')return route.fulfill({status:200,contentType:'application/json',body:'[['});
+  if(readMode==='denied')return route.fulfill({status:403,json:{error:'intmed_access_pending'}});
+  json=[[profile],study,[]];
+ }
+ else if(name==='rest/v1/study_state')json=study;
+ else if(name==='rest/v1/profiles')json=request.headers().accept==='application/vnd.pgrst.object+json'?profile:[profile];
  else if(name==='rest/v1/rpc/merge_intmed_study_delta')json={applied:true,duplicate:false,updated_at:'2026-12-08T07:00:00Z'};
  else if(name==='auth/v1/user')json={id:ID,email:'changed@example.test'};
  else if(name.startsWith('functions/v1/'))json={ok:true};
@@ -79,7 +89,17 @@ try{
  await waiting.locator('[data-shared-language]').click();
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await waiting.locator('.shared-entry-emblem').evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
  await page.emulateMedia({reducedMotion:'no-preference'});await page.setViewportSize({width:1280,height:900});
- holdStartup=false;resumeStartup();await page.locator('#appRoot').waitFor({state:'visible',timeout:25000});
+ const firstRead=page.waitForRequest(req=>req.url().endsWith('/api/intmed/startup'));
+ holdStartup=false;resumeStartup();await firstRead;
+ await waiting.getByText('در حال دریافت پروفایل و سوابق مطالعه…').waitFor();
+ await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+ assert.equal(await page.locator('#appRoot').isVisible(),false);
+ assert(!calls.some(c=>c.method!=='GET'));
+ readMode='ok';finishRead();await page.locator('#appRoot').waitFor({state:'visible',timeout:25000});
+ assert.equal(calls.filter(c=>c.path==='startup').length,1);
+ assert(!calls.some(c=>c.path==='rest/v1/profiles'||c.path==='rest/v1/study_state'));
+ assert.equal(await page.locator('#profileInput-fullName').inputValue(),'Student');
+ assert(!/نشست پایان یافته/.test(await page.locator('#connStatus').innerText()));
  const state=await page.evaluate(()=>({id:window.IntMedBackend.session().user.id,token:window.IntMedBackend.session().access_token,legacy:sessionStorage.getItem('intmed_supabase_session'),saved:localStorage.getItem('intmed_supabase_session')}));
  assert.deepEqual(state,{id:ID,token:undefined,legacy:null,saved:null});
  await page.evaluate(async()=>{const state=await window.IntMedBackend.loadLegacyState();state.users[window.IntMedBackend.session().user.id].itemState['classroom-note:synthetic:lesson']={text:'Private note',updatedAt:'2026-12-08T07:00:00Z'};await window.IntMedBackend.saveLegacyState(state);});
@@ -88,7 +108,14 @@ try{
 
  await page.evaluate(()=>window.INTMED_SHARED_AUTH.request('/rest/v1/study_state?user_id=eq.00000000-0000-4000-8000-000000000001&updated_at=eq.2026-01-01T12%3A30%3A00Z',{method:'PATCH',body:'{}'}));
  const write=calls.find(c=>c.path==='rest/v1/study_state'&&c.method==='PATCH');assert.equal(write.headers['x-gerami-expected-subject'],ID);assert.equal(write.headers.authorization,undefined);
- logoutFails=true;
+ readMode='denied';calls.length=0;await page.reload();
+ await waiting.getByText('حساب سایت معتبر است؛ دسترسی آموزشی IntMed هنوز تایید نشده یا معلق است.').waitFor();
+ assert.equal(await page.locator('#appRoot').isVisible(),false);
+ assert(!calls.some(c=>c.path.startsWith('rest/')));
+ readMode='cut';calls.length=0;await page.reload();await page.locator('#appRoot').waitFor({state:'visible'});
+ assert.equal(calls.filter(c=>c.path==='rest/v1/study_state').length,1);
+ assert.equal(await page.locator('#profileInput-fullName').inputValue(),'Student');
+ readMode='ok';logoutFails=true;
  assert.equal(await page.evaluate(()=>window.IntMedBackend.signOut().then(()=>false,()=>true)),true);
  assert.equal(await page.evaluate(()=>window.IntMedBackend.session().user.id),ID);
  approved=false;await page.reload();await page.getByText('حساب سایت معتبر است؛ دسترسی آموزشی IntMed هنوز تایید نشده یا معلق است.').waitFor();assert.equal(await page.locator('#appRoot').isVisible(),false);

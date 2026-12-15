@@ -8,9 +8,17 @@ export async function accountFetchJSON(path,options={},timeoutMs=16000,{retryTim
  if(typeof path!=='string'||!/^\/api\/(?:account|intmed)\//.test(path)||/[\\\r\n#]/.test(path))throw transportError('invalid_path',400);
  if(typeof AbortController!=='function')throw transportError('account_unavailable');
  const method=(options.method||'GET').toUpperCase();
+ const startup=method==='GET'&&path==='/api/intmed/startup';
  async function attempt(){
   const controller=new AbortController();let timer;
-  const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(transportError('network_timeout'));},timeoutMs);});
+  // The study snapshot can be several MB. Allow a progressing download
+  // extra time, with an absolute cap and a separate deadline for a stall.
+  const ceiling=Date.now()+90000;
+  let arm;
+  const expired=new Promise((_,reject)=>{
+   arm=()=>{clearTimeout(timer);timer=setTimeout(()=>{controller.abort();reject(transportError('network_timeout'));},startup?Math.min(timeoutMs,ceiling-Date.now()):timeoutMs);};
+   arm();
+  });
   try{return await Promise.race([(async()=>{
    const response=await fetch(path,{...options,signal:controller.signal});
    const type=response.headers.get('Content-Type')||'';
@@ -24,7 +32,21 @@ export async function accountFetchJSON(path,options={},timeoutMs=16000,{retryTim
     }
     throw transportError('network_challenge');
    }
-   let data;try{data=response.status===204?null:await response.json();}catch{if(controller.signal.aborted)throw transportError('network_timeout');throw transportError('invalid_response',502);}
+   let data;try{
+    if(startup&&response.ok&&response.body?.getReader){
+     const reader=response.body.getReader(),decoder=new TextDecoder();
+     let json='',bytes=0;
+     for(;;){
+      const part=await reader.read();
+      if(part.done)break;
+      bytes+=part.value.byteLength;
+      if(bytes>48*1024*1024){reader.cancel().catch(()=>{});throw Error('oversize');}
+      if(part.value.byteLength&&!controller.signal.aborted)arm();
+      json+=decoder.decode(part.value,{stream:true});
+     }
+     data=JSON.parse(json+decoder.decode());
+    }else data=response.status===204?null:await response.json();
+   }catch{if(controller.signal.aborted)throw transportError('network_timeout');throw transportError('invalid_response',502);}
    return {response,data};
   })(),expired]);}catch(error){
    if(controller.signal.aborted)throw transportError('network_timeout');
@@ -38,8 +60,8 @@ export async function accountFetchJSON(path,options={},timeoutMs=16000,{retryTim
  // a second attempt after a timed-out safe read.
  for(let retry=0;;retry++){
   let value;
-  try{value=await attempt();}catch(error){if(method==='GET'&&retry===0&&(error.code==='account_unavailable'||retryTimeout&&error.code==='network_timeout'))continue;throw error;}
-  if(method==='GET'&&retry===0&&[502,503,504].includes(value.response.status))continue;
+  try{value=await attempt();}catch(error){if(!startup&&method==='GET'&&retry===0&&(error.code==='account_unavailable'||retryTimeout&&error.code==='network_timeout'))continue;throw error;}
+  if(!startup&&method==='GET'&&retry===0&&[502,503,504].includes(value.response.status))continue;
   return value;
  }
 }

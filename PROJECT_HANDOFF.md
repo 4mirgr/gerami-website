@@ -1,3 +1,9 @@
+## IntMed mobile startup · 2026-12-15
+
+Reproduced the expired-session warning by triggering pagehide before study data arrived. The hosted adapter now waits for the initial snapshot before revealing an editable dashboard and defers flush until stateLoaded. Shared startup overlaps script loading with one private GET to /api/intmed/startup. The bridge checks the cookie, expected subject and current approval and reads the three original collections with the same RLS bearer. Large responses support gzip, an idle timeout and a maximum duration. Interrupted reads can fall back to the original routes. No private response is cached. Existing delta writes and native upstream files remain unchanged.
+
+Local checks cover slow reads, pagehide, truncated JSON, denial, gzip, owner switches and real session expiry. Mobile carrier timing still needs a check on the affected network.
+
 ## IntMed invitations and email verification · 2026-12-15
 
 The shared account page accepts eight-digit signup codes and keeps the existing PKCE callback. After a successful signup request or a rate limit, continue at the confirmation form. A one-minute resend cooldown complements the provider limits. The IntMed users panel loads its invitation form for verified education administrators. Both the bridge and the function enforce authorization. New invitees set their own password. Existing profiles still use the current approval controls.
