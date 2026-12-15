@@ -42,3 +42,44 @@ test('invites require an active IntMed administrator',()=>run({},async f=>{
  const res=await handleIntmedBridge(req('functions/v1/intmed-invite',{method:'POST',headers:{Origin:'https://example.test','Content-Type':'application/json'},body:'{}'}));
  assert.equal(res.status,403);assert(!f.calls.some(c=>c.url.includes('/intmed-invite')));
 }));
+test('startup checks the current actor, approval and binding before loading any study rows',async()=>{
+ for(const [options,subject,status] of [[{revoked:true},ID,401],[{approved:false},ID,403],[{},OTHER,409],[{},'',409]]){
+  await run(options,async f=>{
+   const r=await handleIntmedBridge(req('startup',{headers:{'X-Gerami-Expected-Subject':subject}}));
+   assert.equal(r.status,status);
+   assert(!f.calls.some(c=>c.url.includes('/study_state')));
+  });
+ }
+ assert.equal((await handleIntmedBridge(req('startup',{method:'POST'}))).status,404);
+});
+test('startup combines private RLS reads, compresses large responses and rejects incomplete or unsafe snapshots',async()=>{
+ const original=globalThis.fetch;
+ const profile={id:ID,approved:true,rejected:false,role:'user'};
+ const study={user_id:ID,state:{itemState:{sample:'یادداشت آزمایشی '.repeat(4000)}}};
+ let calls=[],data=[study];
+ try{
+  globalThis.fetch=async(url,{headers})=>{
+   const {pathname,search}=new URL(url);
+   calls.push({pathname,search,headers});
+   if(pathname==='/auth/v1/user')return Response.json({id:ID,email_confirmed_at:'confirmed'});
+   if(pathname==='/rest/v1/rpc/gerami_account')return Response.json({id:ID,role:'user'});
+   if(pathname==='/rest/v1/profiles')return Response.json([profile]);
+   if(pathname==='/rest/v1/tickets')return Response.json([]);
+   if(pathname==='/rest/v1/study_state')return Response.json(data);
+   throw Error('unexpected URL');
+  };
+  const compressed=await handleIntmedBridge(req('startup?select=ignored',{headers:{'Accept-Encoding':'br, gzip'}}));
+  assert.equal(compressed.status,200);assert.equal(compressed.headers.get('Content-Encoding'),'gzip');
+  assert.equal(compressed.headers.get('X-Gerami-Subject'),ID);assert.match(compressed.headers.get('Cache-Control'),/private, no-store/);
+  const bytes=await compressed.arrayBuffer();
+  const inflated=await new Response(new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'))).json();
+  assert.deepEqual(inflated,[[profile],[study],[]]);
+  assert(bytes.byteLength<Buffer.byteLength(JSON.stringify(inflated)));
+  assert.equal(calls.length,6);
+  assert(calls.every(c=>c.headers.Authorization==='Bearer valid.token.value'&&!c.search.includes('ignored')));
+  const plain=await handleIntmedBridge(req('startup',{headers:{'Accept-Encoding':'gzip;q=0'}}));
+  assert.equal(plain.headers.get('Content-Encoding'),null);assert.deepEqual(await plain.json(),inflated);
+  data=[];assert.equal((await handleIntmedBridge(req('startup'))).status,503);
+  data=[{...study,state:{refresh_token:'unexpected'}}];assert.equal((await handleIntmedBridge(req('startup'))).status,502);
+ }finally{globalThis.fetch=original;}
+});

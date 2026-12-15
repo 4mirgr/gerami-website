@@ -8,7 +8,7 @@ import hashlib
 import json
 import re
 
-ADAPTED_FILES=('index.html','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-support.js','js/intmed-login.js','js/intmed-pwa.js')
+ADAPTED_FILES=('index.html','js/intmed-app.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-support.js','js/intmed-login.js','js/intmed-pwa.js')
 SCRIPT_FILES=('config.js','js/intmed-backend.js','js/intmed-content-review.js','js/intmed-theme.js','js/intmed-registration.js','js/intmed-login.js','js/intmed-datetime.js','js/intmed-exams.js','js/intmed-library.js','js/intmed-dashboard.js','js/intmed-support.js','js/intmed-motion.js','js/intmed-workshop.js','js/intmed-app.js','js/intmed-pwa.js')
 
 
@@ -36,6 +36,25 @@ def patch_backend(source):
     for needle,branch in hooks.items():
         source=_once(source,needle,needle+'\n    '+branch)
     return source
+
+
+def patch_initial_state(source):
+    # Consume the verified startup rows once. Later refreshes use live reads.
+    source=_once(source, '    return Promise.all([\n      select("profiles?select=*"),', """    var initial=global.INTMED_SHARED_AUTH.initialRows;
+    delete global.INTMED_SHARED_AUTH.initialRows;
+    return (initial ? Promise.resolve(initial) : Promise.all([
+      select("profiles?select=*"),""")
+    return _once(source, '      select("tickets?select=id,user_id,payload,updated_at")\n    ]).then(function(results){','      select("tickets?select=id,user_id,payload,updated_at")\n    ])).then(function(results){')
+
+
+def patch_app(source):
+    # A mobile pagehide/visibility event can call flush before the first read.
+    # No snapshot means no valid diff yet, even if credentials are valid.
+    source=_once(source, '  function doFlush(){', '  function doFlush(){\n    if(!stateLoaded)return;')
+    source=_once(source, 'if(hasPersistenceCredentials()){connectGithub();}else{setConn("nopat");}',
+                 'window.INTMED_SHARED_AUTH.initialState=connectGithub({initial:true});')
+    return _once(source, 'if(!isAuth && connectRetryCount < 3){',
+                 'if(!options.initial && !isAuth && connectRetryCount < 3){')
 
 
 def patch_pwa(source):
@@ -66,7 +85,9 @@ def patch_index(source,versions=None,bootstrap_digest=None,entry_css_digest=None
 def expected_adapted_files(source_root):
     docs=Path(source_root)/'docs'
     originals={name:(docs/name).read_text(encoding='utf-8') for name in ADAPTED_FILES}
-    originals['js/intmed-backend.js']=patch_backend(originals['js/intmed-backend.js'])
+    originals['js/intmed-backend.js']=patch_initial_state(patch_backend(originals['js/intmed-backend.js']))
+    originals['js/intmed-app.js']=patch_app(originals['js/intmed-app.js'])
+    originals['js/intmed-login.js']=_once(originals['js/intmed-login.js'],'      resumeExistingLogin();','      // The shared entry verifies access and reveals the app after hydration.')
     originals['js/intmed-content-review.js']=_once(originals['js/intmed-content-review.js'],'  function api(payload,retried){','  function api(payload,retried){\n    if(global.INTMED_SHARED_AUTH)return global.INTMED_SHARED_AUTH.request("/functions/v1/intmed-content-review",{method:"POST",body:JSON.stringify(payload||{})});')
     originals['js/intmed-support.js']=_once(originals['js/intmed-support.js'],' function call(path,method,body){',' function call(path,method,body){if(window.INTMED_SHARED_AUTH)return window.INTMED_SHARED_AUTH.request(path,{method:method||"GET",body:body?JSON.stringify(body):undefined});')
     originals['js/intmed-login.js']=_once(originals['js/intmed-login.js'],'  function enforceSessionAge(){','  function enforceSessionAge(){\n    if(window.INTMED_SHARED_AUTH)return window.INTMED_SHARED_AUTH.enforceSessionAge();')

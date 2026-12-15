@@ -1,5 +1,5 @@
 // Hosted IntMed consumes only safe identity metadata. JWTs stay in HttpOnly cookies.
-import {accountAPI,getSession,getIntmedEntry,refreshAccount,changed,accountFetchJSON} from './account-client.mjs?v=4e1598b448169dfa';
+import {accountAPI,getSession,getIntmedEntry,refreshAccount,changed,accountFetchJSON} from './account-client.mjs?v=7d23c611e1932832';
 
 const NEXT='/intmed/',REAUTH_KEY='intmed_shared_reauth';
 const DOCUMENT_ENTRY=NEXT+'?connection=document';
@@ -22,7 +22,8 @@ const messages={
  checking_access:['در حال بررسی دسترسی آموزشی…','Checking educational access…'],
  loading_app:['در حال بارگیری پنل آموزشی…','Loading your learning panel…'],
  document_connection:['ورود از مسیر جایگزین','Open alternate sign-in route'],
- starting_app:['در حال آماده‌سازی پنل شما…','Preparing your learning panel…'],
+ starting_app:['در حال دریافت پروفایل و سوابق مطالعه…','Loading your profile and study history…'],
+ startup_unavailable:['دریافت اطلاعات کامل نشد. اتصال را بررسی کنید و دوباره تلاش کنید.','Your data could not be loaded. Check your connection and try again.'],
  checking:['در حال بررسی حساب سایت و مجوز آموزشی…','Checking your website account and educational access…'],
  heading:['به IntMed خوش آمدید','Welcome to IntMed'],account:['حساب کاربری سایت','Website account'],projects:['پروژه های آموزشی','Educational projects'],retry:['تلاش مجدد','Try again'],
  tagline:['همراه یادگیری پزشکی شما','Your medical learning companion'],loading:['در حال بررسی دسترسی','Checking your access'],attention:['وضعیت دسترسی','Access status'],
@@ -70,11 +71,11 @@ function clearUiAge(){try{['bp_authed','bp_user_id','intmed_session_started','in
 function clearLegacyCredentials(){try{sessionStorage.removeItem('intmed_supabase_session');localStorage.removeItem('intmed_supabase_session');localStorage.removeItem('intmed_session_persistent');}catch{}}
 function needsReauth(account){try{const marker=JSON.parse(sessionStorage.getItem(REAUTH_KEY)||'null');return marker?.subject===account.id&&marker?.started===String(account.sessionStartedAt||'unknown');}catch{return false;}}
 async function bridgeFetch(path,options={},owner,refreshed=false){
- if(typeof path!=='string'||path.length>4400||/[#\\\r\n]/.test(path)||!/^\/(?:rest\/v1\/(?:rpc\/)?[a-z][a-z0-9_]*|functions\/v1\/[a-z0-9-]+|auth\/v1\/user)$/.test(path.split('?')[0]))throw error('invalid_path',400);
+ if(typeof path!=='string'||path.length>4400||/[#\\\r\n]/.test(path)||!/^\/(?:startup|rest\/v1\/(?:rpc\/)?[a-z][a-z0-9_]*|functions\/v1\/[a-z0-9-]+|auth\/v1\/user)$/.test(path.split('?')[0]))throw error('invalid_path',400);
  const method=(options.method||'GET').toUpperCase();const headers={Accept:options.headers?.Accept||'application/json','X-Gerami-Expected-Subject':owner};
  if(options.headers?.Prefer)headers.Prefer=options.headers.Prefer;
  if(options.body!==undefined)headers['Content-Type']='application/json';
- const {response,data:body}=await accountFetchJSON('/api/intmed'+path,{method,headers,credentials:'same-origin',cache:'no-store',redirect:'error',...(options.body===undefined?{}:{body:options.body})},40000);
+ const {response,data:body}=await accountFetchJSON('/api/intmed'+path,{method,headers,credentials:'same-origin',cache:'no-store',redirect:'error',...(options.body===undefined?{}:{body:options.body})},path==='/startup'?12000:40000);
  if(response.status===401&&!refreshed){
   const refreshedAccount=await refreshAccount();
   if(refreshedAccount?.account?.id!==owner)throw error('account_changed',409);
@@ -83,6 +84,22 @@ async function bridgeFetch(path,options={},owner,refreshed=false){
  if(!response.ok)throw error(body?.error||body?.code||(response.status===401?'sign_in_required':'account_unavailable'),response.status);
  if(response.headers.get('X-Gerami-Subject')!==owner)throw error('account_changed',409);
  return body;
+}
+async function initialRows(shared,owner){
+ const started=Date.now();
+ let rows;
+ try{rows=await shared.request('/startup');}
+ catch(err){
+  // If a mobile route cuts a large response, fall back to the original
+  // separately protected reads. Never retry a denial or a subject change.
+  if(![404,408,502,503,504].includes(err.status)||err.code==='unsafe_upstream_response')throw err;
+  rows=await Promise.all(['profiles?select=*','study_state?select=user_id,state,updated_at','tickets?select=id,user_id,payload,updated_at'].map(query=>shared.request('/rest/v1/'+query)));
+ }
+ if(!Array.isArray(rows)||rows.length!==3||!rows.every(Array.isArray))throw error('startup_unavailable',502);
+ const profile=rows[0].find(row=>row.id===owner);
+ if(!profile||profile.approved!==true||profile.rejected===true)throw error('intmed_access_pending',403);
+ if(!rows[1].some(row=>row.user_id===owner&&row.state&&typeof row.state==='object'&&!Array.isArray(row.state)))throw error('startup_unavailable',503);
+ return {rows,started};
 }
 function readScripts(){
  let paths;try{paths=JSON.parse(document.getElementById('intmed-shared-scripts')?.textContent||'null');}catch{throw error('invalid_script_contract');}
@@ -132,7 +149,7 @@ export async function bootstrapIntmed(){
   const clear=()=>{loggedOut=true;hidePrivateUI();globalThis.INTMED_SHARED_AUTH.session=null;clearUiAge();};
   const failSession=err=>{
    if(loggedOut)return err;
-   if(err.status===401||err.status===409||err.code==='intmed_access_pending'){
+   if(err.status===401||err.code==='account_changed'||err.code==='intmed_access_pending'){
     clear();if(err.status===409)location.replace(NEXT);else if(err.status===401)location.replace(accountURL());else status(err.code||err.message);
    }
    return err;
@@ -171,14 +188,32 @@ export async function bootstrapIntmed(){
   };
   globalThis.INTMED_SHARED_AUTH=shared;
   try{if(sessionStorage.getItem('bp_user_id')!==owner)clearUiAge();sessionStorage.removeItem(REAUTH_KEY);}catch{}
-  status('loading_app');preloads=preloadScripts(paths);scriptsStarted=true;
-  for(const path of paths)await loadScript(path);
-  status('starting_app');
-  // Verify once more before revealing the application, even if the native
-  // login script's concurrent profile retry encountered a temporary failure.
-  const resumed=await globalThis.IntMedBackend.resumeSignIn();
+  // Overlap one authenticated read with public script downloads. The private
+  // app starts only after the complete, owner-bound snapshot is available.
+  status('loading_app');
+  let first=initialRows(shared,owner).catch(failure=>({failure}));
+  preloads=preloadScripts(paths);scriptsStarted=true;
+  for(const path of paths){
+   if(loggedOut)return;
+   if(path.split('?')[0]==='js/intmed-app.js'){
+    status('starting_app');
+    const result=await first;first=null;
+    if(loggedOut)return;
+    if(result.failure)throw result.failure;
+    if(Date.now()-result.started>12000){
+     const latest=await getIntmedEntry();
+     if(!latest)throw error('sign_in_required',401);
+     if(latest.account?.id!==owner||latest.profile?.id!==owner)throw failSession(error('account_changed',409));
+     if(latest.profile.approved!==true||latest.profile.rejected===true)throw error('intmed_access_pending',403);
+    }
+    shared.initialRows=result.rows;
+   }
+   await loadScript(path);
+  }
   if(loggedOut)return;
-  if(resumed.session?.user?.id!==owner)throw error('account_changed',409);
+  if(await shared.initialState!==true||shared.initialRows)throw error('startup_unavailable',503);
+  if(loggedOut)return;
+  if(shared.session?.user?.id!==owner)throw error('account_changed',409);
   try{sessionStorage.setItem('bp_authed','1');sessionStorage.setItem('bp_user_id',owner);if(!sessionStorage.getItem('intmed_session_started'))sessionStorage.setItem('intmed_session_started',String(Date.now()));sessionStorage.setItem('intmed_last_activity',String(Date.now()));}catch{}
   const app=document.getElementById('appRoot');if(app)app.style.display='';
   const nativeGate=document.getElementById('loginGate');if(nativeGate)nativeGate.style.display='none';
@@ -191,7 +226,7 @@ export async function bootstrapIntmed(){
   const region=document.getElementById('intmed-shared-status');if(region)region.remove();
   // Recheck existing account/approval on return from other tabs. Data mutations
   // are independently identity-bound at the server on every request.
-  async function checkOwner(){if(document.hidden||loggedOut||checking)return;checking=true;try{const current=await getSession();if(!current)throw error('sign_in_required',401);if(current.id!==owner)throw error('account_changed',409);await shared.request('/rest/v1/profiles?id=eq.'+encodeURIComponent(owner)+'&select=id,approved,rejected&limit=1');}catch(err){failSession(err);}finally{checking=false;}}
+  async function checkOwner(){if(document.hidden||loggedOut||checking)return;checking=true;try{const current=await getIntmedEntry();if(!current)throw error('sign_in_required',401);if(current.account?.id!==owner||current.profile?.id!==owner)throw error('account_changed',409);if(!current.profile.approved||current.profile.rejected)throw error('intmed_access_pending',403);}catch(err){failSession(err);}finally{checking=false;}}
   addEventListener('focus',checkOwner);document.addEventListener('visibilitychange',checkOwner);
  }catch(err){
   hidePrivateUI();
