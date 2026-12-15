@@ -11,7 +11,7 @@ let [recoveryPending,recoveryHash]=(()=>{
 })();
 const root=document.documentElement,status=document.querySelector('#account-status'),forms=document.querySelector('#account-forms'),profile=document.querySelector('#account-profile');
 const requestedMode=new URLSearchParams(location.search).get('mode');
-let account=null,mode=recoveryPending?'recover':['signup','recover'].includes(requestedMode)?requestedMode:'login',busy=false,sessionUnavailable=false;
+let account=null,mode=recoveryPending?'recover':['signup','recover','signup-confirm'].includes(requestedMode)?requestedMode:'login',busy=false,sessionUnavailable=false;
 const t=(fa,en)=>root.lang==='en'?en:fa;
 const recoveryPanel=document.createElement('section');recoveryPanel.id='recovery-confirmation';recoveryPanel.hidden=!recoveryPending;
 const recoveryNote=document.createElement('p');
@@ -69,6 +69,9 @@ function confirmSignupPassword(){signupConfirmation.setCustomValidity(signupConf
 signupPassword.addEventListener('input',confirmSignupPassword);signupConfirmation.addEventListener('input',confirmSignupPassword);
 new MutationObserver(confirmSignupPassword).observe(root,{attributes:true,attributeFilter:['lang']});
 const errors={
+ signup_rate_limited:['ارسال ایمیل موقتا محدود شده است. آخرین کد را بررسی کنید. اگر کد نرسید، پس از پایان شمارش دوباره درخواست دهید. نیازی به ثبت‌نام مجدد نیست.','Email is temporarily limited. Check the latest code or request another after the countdown. No need to sign up again.'],
+ invalid_signup_code:['کد نامعتبر یا منقضی است. ایمیل و آخرین کد ۸ رقمی را بررسی کنید.','Invalid or expired code. Check your email address and latest 8-digit code.'],
+ signed_in_conflict:['ابتدا از حساب فعلی خارج شوید.','Sign out of the current account first.'],
  login_rejected:['نام کاربری یا ایمیل و رمز حساب سایت را بررسی کنید. اگر رمز را به یاد ندارید، بازیابی رمز عبور را انتخاب کنید.','Check your website username or email and password. If you forgot your password, choose Reset password.'],
  network_timeout:['زمان پاسخ شبکه تمام شد. دوباره تلاش کنید.','The network response timed out. Please try again.'],
  network_busy:['بررسی دیگری برای حساب در جریان است. دوباره تلاش کنید.','Another account check is still running. Please try again.'],
@@ -95,7 +98,45 @@ function setStatus(fa='',en=''){
  status.dataset.fa=fa;status.dataset.en=en;status.textContent=t(fa,en);
 }
 function message(error){const text=errors[error?.message]||errors.account_unavailable;setStatus(...text);status.dataset.kind='error';}
+const verification=document.querySelector('[data-account-form=signup-confirm]');
+const resend=document.querySelector('#signup-resend');
+const signupUser=document.querySelector('[data-account-form=signup] [name=username]');
+signupUser.addEventListener('input',()=>{signupUser.value=signupUser.value.toLowerCase();});
+const cooldownKey='intmed.confirmation.next';
+let retryAt=0,tick;
+try{retryAt=Math.min(Number(sessionStorage.getItem(cooldownKey))||0,Date.now()+60000);}catch{}
+function updateCountdown(){
+ clearTimeout(tick);
+ const left=Math.max(0,Math.ceil((retryAt-Date.now())/1000));
+ resend.disabled=busy||left>0;
+ resend.textContent=left?t('ارسال دوباره پس از '+left.toLocaleString('fa-IR')+' ثانیه','Resend in '+left+'s'):t('ارسال دوباره کد','Resend code');
+ if(left&&mode==='signup-confirm')tick=setTimeout(updateCountdown,1000);
+}
+function showVerification(email,limited=false){
+ verification.elements.email.value=email;
+ verification.elements.token.value='';
+ mode='signup-confirm';
+ retryAt=Date.now()+60000;
+ try{sessionStorage.setItem(cooldownKey,String(retryAt));}catch{}
+ render();
+ if(limited)message(new Error('signup_rate_limited'));
+ else{
+  setStatus('ایمیل را بررسی کنید. برای ادامه، آخرین کد را وارد کنید.','Check your email and enter the latest code to continue.');
+  status.dataset.kind='success';
+ }
+ verification.elements.token.focus();
+}
+resend.addEventListener('click',()=>{
+ if(Date.now()<retryAt||!verification.elements.email.reportValidity())return;
+ action(async()=>{
+  const email=verification.elements.email.value.trim();
+  try{await accountAPI('resend',{email,next:educationDestination});}
+  catch(error){if(error.status===429)return showVerification(email,true);throw error;}
+  showVerification(email);
+ });
+});
 function render(){
+ updateCountdown();
  document.body.dataset.accountState=account&&!recoveryPending?'profile':'guest';
  document.body.dataset.accountMode=mode;
  const returnLink=document.querySelector('#account-return');if(!returnLink.hidden)returnLink.textContent=t(returnLink.dataset.fa,returnLink.dataset.en);
@@ -105,7 +146,7 @@ function render(){
  recoveryButton.disabled=busy||!recoveryHash;
  document.querySelector('#password-settings').hidden=recoveryPending;
  const guestTitle=document.querySelector('#guest-title');
- const titles={login:['ورود به حساب','Sign in'],signup:['ساخت حساب','Create account'],recover:['بازیابی رمز عبور','Reset password']};
+ const titles={'signup-confirm':['تایید ایمیل','Confirm email'],login:['ورود به حساب','Sign in'],signup:['ساخت حساب','Create account'],recover:['بازیابی رمز عبور','Reset password']};
  [guestTitle.dataset.fa,guestTitle.dataset.en]=titles[mode];
  guestTitle.textContent=t(...titles[mode]);
  guestTitle.hidden=!!account;
@@ -130,26 +171,50 @@ function render(){
  document.querySelectorAll('.account-policy-link').forEach(el=>{el.hidden=!account&&mode!=='signup';});
  document.querySelector('.account-entry-links').hidden=returnLink.hidden&&!account&&mode!=='signup';
 }
-document.querySelectorAll('button[data-account-mode]').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.accountMode;setStatus();render();document.querySelector('[data-account-form]:not([hidden]) input')?.focus();}));
+document.querySelectorAll('button[data-account-mode]').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.accountMode;
+ if(mode==='signup-confirm'){
+  const identity=document.querySelector('[name=identity]').value.trim();
+  if(identity.includes('@'))verification.elements.email.value=identity;
+ }
+ setStatus();render();document.querySelector('[data-account-form]:not([hidden]) input')?.focus();}));
 async function action(task){
  if(busy)return;busy=true;setStatus('در حال بررسی…','Working…');status.dataset.kind='pending';
  const buttons=[...document.querySelectorAll('#account-forms button:not(:disabled),#account-profile button:not(:disabled),#account-retry:not(:disabled),#recovery-confirmation button:not(:disabled)')];buttons.forEach(el=>el.disabled=true);
- try{await task();}catch(error){message(error);}finally{busy=false;buttons.forEach(el=>el.disabled=false);recoveryButton.disabled=!recoveryHash;}
+ try{await task();}catch(error){message(error);}finally{busy=false;buttons.forEach(el=>el.disabled=false);recoveryButton.disabled=!recoveryHash;updateCountdown();}
 }
 for(const form of document.querySelectorAll('form[data-account-form]'))form.addEventListener('submit',event=>{
  if(intmedDestination==='/intmed/?connection=document'&&form.dataset.accountForm==='login')return;
  event.preventDefault();action(async()=>{
   const data=Object.fromEntries(new FormData(form)),kind=form.dataset.accountForm;
+  if(kind==='signup-confirm')data.token=data.token.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15));
+  if(kind==='signup'&&Date.now()<retryAt&&verification.elements.email.value.toLowerCase()===data.email.trim().toLowerCase()){
+   mode='signup-confirm';render();message(new Error('signup_rate_limited'));return;
+  }
   let result;
   try{result=await accountAPI(kind,kind==='signup'&&educationDestination?{...data,next:educationDestination}:data);}
   catch(error){
+   if(kind==='signup'&&error.status===429){
+    form.querySelectorAll('input[type=password]').forEach(el=>el.value='');
+    return showVerification(data.email,true);
+   }
+   if(kind==='login'&&error.message==='email_not_confirmed'){
+    mode='signup-confirm';verification.elements.email.value=data.identity.includes('@')?data.identity:'';render();
+   }
    if(kind==='login'&&error.message==='account_rejected')throw new Error('login_rejected');
    throw error;
   }
   form.querySelectorAll('input[type=password]').forEach(el=>el.value='');
-  if(result.authenticated){account=result.account;changed(account);setStatus();render();
+  if(kind==='signup'&&!result.authenticated)return showVerification(data.email);
+  if(result.authenticated){
+   if(kind==='signup-confirm'){verification.reset();mode='login';}
+   account=result.account;changed(account);setStatus();render();
+   if(kind==='signup-confirm'&&result.setPassword){
+    document.querySelector('#password-settings').open=true;
+    setStatus('یک رمز برای ورودهای بعدی تعیین کنید.','Set a password for future sign-ins.');
+    status.dataset.kind='success';document.querySelector('#password-form [name=password]').focus();return;
+   }
    const destination=signedInDestination();if(destination)location.assign(destination);
-  }else{if(form.dataset.accountForm==='recover')setStatus('اگر این ایمیل حساب داشته باشد، لینک بازیابی ارسال می‌شود. ایمیل و پوشه اسپم را بررسی کنید؛ لینک را باز کنید و بازیابی را تایید کنید.','If an account uses this email, a reset link will be sent. Check your email and spam folder, open the link and confirm the reset.');else setStatus('ایمیل و پوشه اسپم را بررسی کنید. لینک تأیید را در همین مرورگر و ظرف ۱۰ دقیقه باز کنید؛ سپس وارد شوید.','Check your email and spam folder. Open the confirmation link in this browser within 10 minutes, then sign in.');status.dataset.kind='success';}
+  }else if(kind==='recover'){setStatus('اگر این ایمیل حساب داشته باشد، لینک بازیابی ارسال می‌شود. ایمیل و پوشه اسپم را بررسی کنید؛ لینک را باز کنید و بازیابی را تایید کنید.','If an account uses this email, a reset link will be sent. Check your email and spam folder, open the link and confirm the reset.');status.dataset.kind='success';}
  });
 });
 document.querySelector('#account-logout').addEventListener('click',()=>action(async()=>{await signOut();account=null;if(recoveryPending&&!recoveryHash){recoveryPending=false;mode='recover';}setStatus('از حساب خارج شدید.','Signed out.');render();}));

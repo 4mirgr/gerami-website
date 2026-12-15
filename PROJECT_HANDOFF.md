@@ -1,3 +1,9 @@
+## IntMed invitations and email verification · 2026-12-15
+
+The shared account page accepts eight-digit signup codes and keeps the existing PKCE callback. After a successful signup request or a rate limit, continue at the confirmation form. A one-minute resend cooldown complements the provider limits. The IntMed users panel loads its invitation form for verified education administrators. Both the bridge and the function enforce authorization. New invitees set their own password. Existing profiles still use the current approval controls.
+
+Deploy the JWT-verified function from `backend/shared-auth/intmed-invite` and the confirmation and invite templates from `backend/shared-auth/email-templates` in the shared project. Preserve unrelated provider settings. Check the browser and mock provider tests in `scripts/test_invitation_browser.mjs` and `scripts/test_intmed_invite.mjs`. Real inbox delivery requires a recipient authorized for a test.
+
 ## AUS storage and quick schedules · December 12 UTC
 
 Pin AUS to `bb3e4e1c04a1c0f2f2439a36c6056017bb4958da`. The D1 daily read cap affects public listings and live Gmail operations. Panel drafts use the existing private Supabase workspace. The independent AUS Worker handles the finite pause and resumes checks after UTC midnight. Review both clocks before scheduling. Only read requests automatically recover. No other mounts or grants changed.

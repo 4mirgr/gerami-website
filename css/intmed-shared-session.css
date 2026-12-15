@@ -28,3 +28,12 @@
 @keyframes shared-entry-travel{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 @media(max-width:360px){#intmed-shared-status .shared-entry-card{padding:18px 20px 22px;border-radius:24px;}#intmed-shared-status .shared-entry-emblem{width:128px;height:128px;margin-block:14px 16px;}#intmed-shared-status .shared-entry-links{gap:8px;}#intmed-shared-status .shared-entry-links a{font-size:.72rem;}}
 @media(prefers-reduced-motion:reduce){#intmed-shared-status[data-state] .shared-entry-emblem::after,#intmed-shared-status .shared-entry-progress::after{animation:none;}#intmed-shared-status .shared-entry-links a{transition:none;}}
+
+#intmed-invite { margin: 12px 0; padding: 12px 16px; border: 1px solid var(--accent); background: var(--surface); border-radius: 16px; color: var(--ink); }
+#intmed-invite summary { cursor: pointer; color: var(--accent); font-weight: 800; padding: 4px 0; }
+#intmed-invite form { margin-top: 12px; }
+#intmed-invite p { margin: 10px 0; font-size: .88rem; line-height: 1.9; }
+#intmed-invite label { display: grid; min-width: 0; gap: 5px; font-size: .85rem; }
+#intmed-invite :is(input,select) { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border-radius: 10px; background: var(--surface-solid); border: 1px solid var(--ink-faint); color: var(--ink); font: inherit; }
+#intmed-invite button { white-space: normal; min-height: 44px; }
+#intmed-invite [hidden], #intmed-invite[hidden] { display: none; }
