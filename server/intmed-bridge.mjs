@@ -9,7 +9,7 @@ const TABLES=new Map([
  ['intmed_recovery_tickets',new Set(['GET','PATCH'])]
 ]);
 const RPCS=new Set(['set_intmed_user_approval','delete_intmed_user','update_intmed_username','send_intmed_message','mark_intmed_conversation_read','merge_intmed_study_delta']);
-const FUNCTIONS=new Set(['intmed-admin-user','intmed-newsletter','intmed-study-event','intmed-signup-notify','intmed-telegram-bot','intmed-content-review','intmed-recovery']);
+const FUNCTIONS=new Set(['intmed-invite','intmed-admin-user','intmed-newsletter','intmed-study-event','intmed-signup-notify','intmed-telegram-bot','intmed-content-review','intmed-recovery']);
 const PRIVATE={'Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex,nofollow'};
 const json=(value,status=200,subject)=>Response.json(value,{status,headers:{...PRIVATE,...(subject?{'X-Gerami-Subject':subject}:{})}});
 const invalid=(status,code)=>{throw new AccountError(status,code);};
@@ -67,6 +67,7 @@ export async function handleIntmedBridge(request){
   if(expected&&expected!==account.id)invalid(409,'account_changed');
   if(kind!=='session'&&!expected)invalid(409,'account_context_required');
   const token=cookieValue(request,COOKIE_ACCESS),p=await readApprovedIntmedProfile(token,account.id);
+  if(path==='functions/v1/intmed-invite'&&p.role!=='admin')invalid(403,'invite_denied');
   if(kind==='session')return json({authenticated:true,account:{id:account.id,email:account.email,name:account.name,username:account.username},profile:{id:p.id,approved:true,rejected:false,role:p.role}},200,account.id);
   if(kind==='user')return json({id:account.id,email:account.email},200,account.id);
   if(kind==='email'){

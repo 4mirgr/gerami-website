@@ -115,6 +115,19 @@ export async function handleAccountRequest(request,path){
   if(request.headers.get('Origin')!==url.origin)return reply({error:'origin_rejected'},403);
   const formLogout=path==='logout'&&urlEncoded;
   const data=await input(request,formLogin||formLogout);
+  if(path==='signup-confirm'){
+   if(!email(data.email)||typeof data.token!=='string'||!/^[0-9]{8}$/.test(data.token)||Object.keys(data).length!==2)throw new AccountError(400,'invalid_signup_code');
+   // Use only signup confirmation tokens, never a recovery or magic link.
+   let current;
+   try{current=await accountFromRequest(request);}catch(error){if(![400,401].includes(error.status))throw error;}
+   if(current)throw new AccountError(409,'signed_in_conflict');
+   let session;
+   try{session=await upstream('/auth/v1/verify',{body:{email:data.email.trim().toLowerCase(),token:data.token,type:'signup'}});}
+   catch(error){if([400,401,403].includes(error.status))throw new AccountError(400,'invalid_signup_code');throw error;}
+   const account=await readAccount(session.access_token);
+   if(!account||account.email.toLowerCase()!==data.email.trim().toLowerCase())throw new AccountError(409,'signed_in_conflict');
+   return reply({authenticated:true,account,setPassword:!!session.user?.invited_at},200,[...sessionCookies(session),cookie(COOKIE_FLOW,'',0)]);
+  }
   if(path==='recovery-confirm'){
    // A recovery link is only consumed by this explicit same-origin JSON POST.
    // Keep the action fixed: a supplied signup/invite token cannot select its type.
@@ -184,10 +197,15 @@ export async function handleAccountRequest(request,path){
    const target=await authorizeGoogleLink(request,{challenge:value.challenge,redirectTo:flowRedirect(request,value.flow)});
    return reply({url:target},200,[cookie(COOKIE_FLOW,encode(value.flow),600)]);
   }
-  if(path==='signup'||path==='recover'){
+  if(path==='signup'||path==='resend'||path==='recover'){
    if(!email(data.email))throw new AccountError(400,'invalid_email');
    const value=await newFlow(path==='recover'?'recovery':'signup');
    const body={email:data.email.trim().toLowerCase(),code_challenge:value.challenge,code_challenge_method:'s256'};
+   if(path==='resend'){
+    value.flow.next=accountNext(data.next);
+    value.cookie=cookie(COOKIE_FLOW,encode(value.flow),600);
+    body.type='signup';
+   }
    if(path==='signup'){
     value.flow.next=accountNext(data.next);
     value.cookie=cookie(COOKIE_FLOW,encode(value.flow),600);
@@ -196,7 +214,7 @@ export async function handleAccountRequest(request,path){
     const enrollment=['/intmed/',INTMED_DOCUMENT_ENTRY].includes(value.flow.next)||data.degree!==undefined?intmedEnrollment(data):{};
     Object.assign(body,{password:data.password,data:{app:'gerami',username:data.username,fullName:data.name.trim(),...enrollment}});
    }
-   const result=await upstream('/auth/v1/'+(path==='signup'?'signup':'recover')+'?redirect_to='+encodeURIComponent(flowRedirect(request,value.flow)),{body});
+   const result=await upstream('/auth/v1/'+path+'?redirect_to='+encodeURIComponent(flowRedirect(request,value.flow)),{body});
    if(path==='signup'&&result.access_token)return await accepted(result);
    return reply({confirmationRequired:true},200,[value.cookie]);
   }
@@ -215,6 +233,7 @@ export async function handleAccountRequest(request,path){
    const headers=new Headers({'Location':'/pages/account.html?'+(googleCallback?'google_error=':'error=')+outcome,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
    headers.append('Set-Cookie',cookie(COOKIE_FLOW,'',0));return new Response(null,{status:303,headers});
   }
+  if((path==='signup'||path==='resend')&&status===429)return reply({error:'signup_rate_limited'},429);
   if(path==='recover'&&status===429)return reply({error:'recovery_rate_limited'},429);
   return reply({error:error instanceof AccountError?error.message:'account_unavailable'},path==='session'&&(status===400||status===401)?401:status,path==='callback'?[cookie(COOKIE_FLOW,'',0)]:[]);
  }

@@ -50,3 +50,71 @@ export function initIntmedEnrollment(host){
  const observer=new MutationObserver(render);observer.observe(root,{attributes:true,attributeFilter:['lang']});render();
  return {render,destroy(){observer.disconnect();degree.removeEventListener('change',render);specialty.removeEventListener('input',render);host.replaceChildren();host.hidden=true;host.disabled=true;}};
 }
+
+// Mounted only by the hosted IntMed admin session. The server verifies again.
+export function mountIntmedInvite(shared){
+ const list=document.getElementById('adminUsersPanel'),search=document.getElementById('adminUserSearch');
+ if(!list||!search||document.getElementById('intmed-invite'))return;
+ const box=document.createElement('details');
+ box.id='intmed-invite';box.dataset.i18nContent='';
+ box.innerHTML=`<summary></summary><form method="post" autocomplete="off">
+  <p></p><div class="profile-grid">
+   <label><span></span><input name="fullName" maxlength="100" required></label>
+   <label><span></span><input name="email" type="email" maxlength="254" dir="ltr" required></label>
+   <label><span></span><input name="username" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.\\-]{3,64}" autocapitalize="none" spellcheck="false" dir="ltr" required></label>
+   <label><span></span><select name="degree" required><option disabled selected value=""></option></select></label>
+   <label><span></span><input name="specialty" minlength="2" maxlength="120"></label>
+  </div>
+  <button type="submit" class="profile-save-btn"></button>
+  <p role="status" aria-live="polite"></p>
+  <button type="button" class="profile-save-btn" hidden></button>
+ </form>`;
+ const form=box.querySelector('form'),fields=form.elements,degree=fields.degree;
+ const submit=form.querySelector('button[type=submit]'),result=form.querySelector('[role=status]'),refresh=form.querySelector('button[type=button]');
+ const copy={
+  sending:['در حال ارسال دعوت‌نامه…','Sending invitation…'],
+  sent:['دعوت‌نامه ارسال شد. دسترسی آموزشی پس از تایید ایمیل فعال می‌شود.','Invitation sent. Access begins after email confirmation.'],
+  email_exists:['این ایمیل حساب دارد. برای تغییر دسترسی، کاربر را در فهرست زیر جستجو کنید.','Account already exists. Search below to manage access.'],
+  username_exists:['این نام کاربری قبلا انتخاب شده است.','This username is taken.'],
+  invalid_invite:['ایمیل، نام، نام کاربری، مقطع و رشته را بررسی کنید.','Check the name, email, username, training level and specialty.'],
+  invite_denied:['دعوت کاربر فقط برای مدیر فعال مجاز است.','An active administrator account is required.'],
+  invite_limit:['ارسال دعوت‌نامه موقتا محدود است. کمی بعد دوباره تلاش کنید.','Invitations are temporarily limited. Try again later.'],
+  invite_conflict:['حساب موجود را در فهرست بررسی کنید.','Check the existing account in the list.'],
+  failed:['ارسال دعوت‌نامه تایید نشد. پیش از تلاش دوباره، فهرست را به‌روز کنید.','Invitation not confirmed. Refresh the list before trying again.']
+ };
+ let state='';
+ roles.forEach(([fa])=>degree.add(new Option('',fa)));
+ function render(){
+  const t=(fa,en)=>document.documentElement.lang==='en'?en:fa;
+  box.querySelector('summary').textContent=t('＋ افزودن کاربر و اعطای دسترسی','＋ Add user and grant access');
+  box.querySelector('p').textContent=t('کاربر با کد ایمیل، رمز خود را تعیین می‌کند و به آموزش IntMed دسترسی می‌گیرد. برای حساب موجود، از فهرست کاربران استفاده کنید.','The recipient sets a password using the emailed code and gets IntMed learning access. Manage existing accounts in the list below.');
+  fields.specialty.required=degree.value==='سایر';
+  const labels=[['نام و نام خانوادگی','Full name'],['ایمیل','Email'],['نام کاربری انگلیسی','Username (Latin characters)'],['مقطع یا حرفه','Training level or profession'],fields.specialty.required?['رشته (الزامی)','Field (required)']:['رشته (اختیاری)','Field (optional)']];
+  form.querySelectorAll('label span').forEach((el,i)=>el.textContent=t(...labels[i]));
+  degree.options[0].textContent=t('انتخاب کنید','Select');
+  roles.forEach((role,i)=>degree.options[i+1].textContent=t(...role));
+  submit.textContent=t('ارسال دعوت‌نامه و اعطای دسترسی','Invite and grant access');
+  submit.disabled=state==='sending';
+  result.textContent=state?t(...copy[state]):'';
+  refresh.hidden=!['sent','failed','email_exists','invite_conflict'].includes(state);
+  refresh.textContent=t('به‌روزرسانی فهرست کاربران','Refresh user list');
+ }
+ refresh.onclick=()=>location.reload();
+ degree.onchange=render;
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(state==='sending')return;
+  const data=Object.fromEntries(new FormData(form));
+  state='sending';render();form.querySelectorAll('select,input').forEach(el=>el.disabled=true);
+  try{
+   const response=await shared.request('/functions/v1/intmed-invite',{method:'POST',body:JSON.stringify(data)});
+   if(response?.invited!==true)throw new Error();
+   form.reset();state='sent';
+  }catch(error){state=Object.hasOwn(copy,error.code)?error.code:'failed';}
+  finally{form.querySelectorAll('select,input').forEach(el=>el.disabled=false);render();}
+ };
+ const sync=()=>{box.hidden=list.style.display==='none';};
+ new MutationObserver(sync).observe(list,{attributes:true,attributeFilter:['style']});
+ new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ render();sync();search.before(box);
+}

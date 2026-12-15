@@ -39,11 +39,18 @@
       <form method="post" action="/api/account/signup" data-account-form="signup" hidden>
         <label><span data-fa="نام و نام خانوادگی" data-en="Full name">نام و نام خانوادگی</span><input name="name" autocomplete="name" maxlength="100" required></label>
         <label><span data-fa="ایمیل" data-en="Email">ایمیل</span><input name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" required></label>
-        <label><span data-fa="نام کاربری دلخواه" data-en="Choose a username">نام کاربری دلخواه</span><input name="username" autocomplete="username" dir="ltr" minlength="3" maxlength="64" pattern="[a-z0-9_.\-]{3,64}" required><small data-fa="حروف کوچک لاتین، عدد، نقطه، خط تیره و زیرخط" data-en="Lowercase letters, digits, dot, dash and underscore">حروف کوچک لاتین، عدد، نقطه، خط تیره و زیرخط</small></label>
+        <label><span data-fa="نام کاربری دلخواه" data-en="Choose a username">نام کاربری دلخواه</span><input name="username" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" dir="ltr" minlength="3" maxlength="64" pattern="[a-z0-9_.\-]{3,64}" required><small data-fa="حروف کوچک لاتین، عدد، نقطه، خط تیره و زیرخط" data-en="Lowercase letters, digits, dot, dash and underscore">حروف کوچک لاتین، عدد، نقطه، خط تیره و زیرخط</small></label>
         <label><span data-fa="رمز دلخواه؛ حداقل ۱۲ کاراکتر" data-en="Choose a password; at least 12 characters">رمز دلخواه؛ حداقل ۱۲ کاراکتر</span><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
         <label><span data-fa="تکرار رمز عبور" data-en="Confirm password">تکرار رمز عبور</span><input name="passwordConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
         <fieldset id="intmed-signup-enrollment" hidden disabled></fieldset>
         <button class="button" type="submit" data-fa="ساخت حساب و تأیید ایمیل" data-en="Create account and confirm email">ساخت حساب و تأیید ایمیل</button>
+      </form>
+      <form method="post" action="/api/account/signup-confirm" data-account-form="signup-confirm" hidden>
+        <p class="account-small" data-fa="کد ۸ رقمی آخرین ایمیل را وارد کنید. پوشه هرزنامه را هم بررسی کنید. اگر قبلا ایمیل را تایید کرده‌اید، به ورود برگردید." data-en="Enter the 8-digit code from the latest email. Check spam too. Already confirmed? Return to sign in.">کد ۸ رقمی آخرین ایمیل را وارد کنید. پوشه هرزنامه را هم بررسی کنید. اگر قبلا ایمیل را تایید کرده‌اید، به ورود برگردید.</p>
+        <label><span data-fa="ایمیل حساب" data-en="Account email">ایمیل حساب</span><input type="email" name="email" autocomplete="email" dir="ltr" maxlength="254" required></label>
+        <label><span data-fa="کد تایید ایمیل" data-en="Email confirmation code">کد تایید ایمیل</span><input name="token" autocomplete="one-time-code" inputmode="numeric" dir="ltr" minlength="8" maxlength="8" pattern="[0-9۰-۹٠-٩]{8}" required></label>
+        <button type="submit" class="button" data-fa="تایید و ادامه" data-en="Confirm and continue">تایید و ادامه</button>
+        <button type="button" class="account-quiet" id="signup-resend">ارسال دوباره کد</button>
       </form>
       <form method="post" action="/api/account/recover" data-account-form="recover" hidden>
         <label><span data-fa="ایمیل حساب" data-en="Account email">ایمیل حساب</span><input name="email" type="email" autocomplete="email" dir="ltr" maxlength="254" required></label>
@@ -53,6 +60,7 @@
       <nav class="account-modes" aria-label="گزینه‌های حساب" data-label-fa="گزینه‌های حساب" data-label-en="Account options">
         <button type="button" data-account-mode="recover"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="8" cy="9" r="4"/><path d="m11 12 8 8 2-2-2-2 1-1-2-2-1 1"/></svg><span data-fa="فراموشی رمز عبور" data-en="Forgot password?">فراموشی رمز عبور</span></button>
         <button type="button" data-account-mode="signup"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 11-4.7M18 10v8m-4-4h8"/></svg><span data-fa="عضویت" data-en="Create account">عضویت</span></button>
+        <button type="button" data-account-mode="signup-confirm"><span data-fa="تایید ایمیل یا ارسال دوباره کد" data-en="Confirm email or resend code">تایید ایمیل یا ارسال دوباره کد</span></button>
         <button type="button" data-account-mode="login" hidden><span data-fa="بازگشت به ورود" data-en="Back to sign in">بازگشت به ورود</span></button>
       </nav>
     </div>

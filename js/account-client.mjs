@@ -44,7 +44,7 @@ export async function accountFetchJSON(path,options={},timeoutMs=16000,{retryTim
  }
 }
 async function transport(path,body){
- const timeoutMs=path==='recovery-confirm'?42000:twoStageRequests.has(path.split('?')[0])?30000:16000;
+ const timeoutMs=(path==='recovery-confirm'||path==='signup-confirm')?42000:twoStageRequests.has(path.split('?')[0])?30000:16000;
  const educationEntry=path==='session?app=intmed';
  const {response,data}=await accountFetchJSON('/api/account/'+path,{
   method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',

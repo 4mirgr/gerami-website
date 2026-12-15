@@ -38,3 +38,7 @@ test('approved delta saves preserve account binding and proxy only the reviewed 
  assert.equal((await handleIntmedBridge(req('rest/v1/rpc/merge_intmed_study_delta'))).status,404);
  assert.equal((await handleIntmedBridge(req('rest/v1/rpc/merge_intmed_study_delta_admin',{method:'POST',headers:{Origin:'https://example.test','Content-Type':'application/json'},body:payload}))).status,404);
 }));
+test('invites require an active IntMed administrator',()=>run({},async f=>{
+ const res=await handleIntmedBridge(req('functions/v1/intmed-invite',{method:'POST',headers:{Origin:'https://example.test','Content-Type':'application/json'},body:'{}'}));
+ assert.equal(res.status,403);assert(!f.calls.some(c=>c.url.includes('/intmed-invite')));
+}));

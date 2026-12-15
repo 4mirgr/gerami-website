@@ -183,6 +183,11 @@ export async function bootstrapIntmed(){
   const app=document.getElementById('appRoot');if(app)app.style.display='';
   const nativeGate=document.getElementById('loginGate');if(nativeGate)nativeGate.style.display='none';
   started=true;
+  if(verified.profile.role==='admin'){
+   import('./intmed-enrollment.mjs?v=1ba3bc4146c2ccf1')
+    .then(({mountIntmedInvite})=>{if(!loggedOut)mountIntmedInvite(shared);})
+    .catch(()=>{console.warn('IntMed invitation form unavailable');});
+  }
   const region=document.getElementById('intmed-shared-status');if(region)region.remove();
   // Recheck existing account/approval on return from other tabs. Data mutations
   // are independently identity-bound at the server on every request.
