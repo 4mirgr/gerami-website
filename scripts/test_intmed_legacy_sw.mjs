@@ -37,6 +37,7 @@ const server=http.createServer(async(req,res)=>{
   if(url.pathname==='/api/account/providers')return json({google:false,email:true});
   if(url.pathname.startsWith('/api/intmed/')){
    privateCalls.push({subject:req.headers['x-gerami-expected-subject'],authorization:req.headers.authorization});
+   if(url.pathname==='/api/intmed/startup')return json([[profile],[{user_id:ID,state:{}}],[]]);
    if(url.pathname==='/api/intmed/session')return json({authenticated:true,account,profile});
    if(url.pathname==='/api/intmed/rest/v1/profiles')return json(req.headers.accept==='application/vnd.pgrst.object+json'?profile:[profile]);
    return json(url.pathname.includes('/functions/')?{ok:true}:[]);
