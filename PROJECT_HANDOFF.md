@@ -1,3 +1,7 @@
+## AUS GP discovery · 2026-12-17 Tehran
+
+AUS pin 77ea25b includes time-filtered LinkedIn searches, dated public enquiry leads, isolated newsletter cards and Google reconnection guidance. See upstream docs/AUDIT-2026-12-17.fa.md. No host routing, credentials or other application pins changed. Google consent remains personal. Public search links do not grant job search API access.
+
 ## IntMed mobile startup · 2026-12-15
 
 Reproduced the expired-session warning by triggering pagehide before study data arrived. The hosted adapter now waits for the initial snapshot before revealing an editable dashboard and defers flush until stateLoaded. Shared startup overlaps script loading with one private GET to /api/intmed/startup. The bridge checks the cookie, expected subject and current approval and reads the three original collections with the same RLS bearer. Large responses support gzip, an idle timeout and a maximum duration. Interrupted reads can fall back to the original routes. No private response is cached. Existing delta writes and native upstream files remain unchanged.
